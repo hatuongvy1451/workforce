@@ -1,0 +1,42 @@
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import LogoutButton from '@/components/logout-button';
+import DashboardWorkspace from '@/components/dashboard-workspace';
+import { API_URL } from '@/lib/api';
+import { TOKEN_COOKIE } from '@/lib/session';
+
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: 'Quản trị viên',
+  OWNER: 'Chủ doanh nghiệp',
+  WORKER: 'Người lao động',
+  ACCOUNTANT: 'Kế toán',
+};
+
+export default async function DashboardPage() {
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+
+  if (!token) redirect('/login');
+
+  let user: { email: string; role: string };
+
+  try {
+    const res = await fetch(`${API_URL}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+
+    if (!res.ok) redirect('/login');
+
+    user = await res.json();
+  } catch {
+    redirect('/login');
+  }
+
+  return (
+    <DashboardWorkspace
+      email={user.email}
+      roleLabel={ROLE_LABELS[user.role] ?? user.role}
+      logoutButton={<LogoutButton />}
+    />
+  );
+}
