@@ -4,13 +4,13 @@ import { Controller } from "@nestjs/common/decorators/core/controller.decorator"
 import { Public } from "../common/decorators/public.decorator";
 import { Get, Post } from "@nestjs/common/decorators/http/request-mapping.decorator";
 import { HttpCode } from "@nestjs/common/decorators/http/http-code.decorator";
-import { LoginDto } from "../dto/login.dto";
+import { LoginDto } from "../dto/auth/login.dto";
 import { Body } from "@nestjs/common";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { JwtPayload } from "../common/interfaces/jwt-payload.interface";
-import { RegisterDto } from "../dto/register.dto";
+import { RegisterDto } from "../dto/auth/register.dto";
 
-@ApiTags('auth')
+@ApiTags('Auth - Xác thực người dùng')
 @Controller('auth')
 export class AuthController {
     constructor(private readonly authService: AuthService) { }

@@ -1,11 +1,25 @@
 
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 
+type ApiTask = {
+  id: string;
+  code: string;
+  title: string;
+  description?: string | null;
+  location?: string | null;
+  startDate?: string | null;
+  dueDate?: string | null;
+  priority: string;
+  status: string;
+  skill?: {
+    name: string;
+  } | null;
+};
+
 type Status = 'Chờ xử lý' | 'Đang thực hiện' | 'Hoàn thành';
-type Priority = 'Cao' | 'Trung bình' | 'Thấp';
 
 type Task = {
   id: number;
@@ -13,9 +27,7 @@ type Task = {
   type: string;
   worker: string;
   dueDate: string;
-  priority: Priority;
   status: Status;
-  feedback: string;
 };
 
 type Worker = {
@@ -31,82 +43,12 @@ type Props = {
   logoutButton: ReactNode;
 };
 
-const initialWorkers: Worker[] = [
-  { id: 1, name: 'Nguyễn Văn An', skill: 'Điện', phone: '0900000001' },
-  { id: 2, name: 'Trần Văn Bình', skill: 'Nước', phone: '0900000002' },
-  { id: 3, name: 'Lê Minh Cường', skill: 'Điện', phone: '0900000003' },
-  { id: 4, name: 'Phạm Quốc Dũng', skill: 'Điện lạnh', phone: '0900000004' },
-  { id: 5, name: 'Hoàng Văn Hải', skill: 'Nước', phone: '0900000005' },
-  { id: 6, name: 'Đỗ Minh Khang', skill: 'Sửa chữa', phone: '0900000006' },
-  { id: 7, name: 'Võ Thành Long', skill: 'Điện', phone: '0900000007' },
-  { id: 8, name: 'Bùi Quốc Nam', skill: 'Nước', phone: '0900000008' },
-  { id: 9, name: 'Đặng Minh Phúc', skill: 'Điện lạnh', phone: '0900000009' },
-  { id: 10, name: 'Ngô Anh Tuấn', skill: 'Sửa chữa', phone: '0900000010' },
-];
-
-const initialTasks: Task[] = [
-  {
-    id: 1,
-    title: 'Kiểm tra hệ thống điện',
-    type: 'Điện',
-    worker: 'Nguyễn Văn An',
-    dueDate: '2026-10-30',
-    priority: 'Cao',
-    status: 'Đang thực hiện',
-    feedback: '',
-  },
-  {
-    id: 2,
-    title: 'Sửa đường ống nước',
-    type: 'Nước',
-    worker: 'Trần Văn Bình',
-    dueDate: '2026-10-31',
-    priority: 'Cao',
-    status: 'Chờ xử lý',
-    feedback: '',
-  },
-  {
-    id: 3,
-    title: 'Bảo trì máy lạnh',
-    type: 'Điện lạnh',
-    worker: 'Phạm Quốc Dũng',
-    dueDate: '2026-11-02',
-    priority: 'Trung bình',
-    status: 'Chờ xử lý',
-    feedback: 'Tôi chưa có chuyên môn phù hợp cho công việc này.',
-  },
-  {
-    id: 4,
-    title: 'Thay bóng đèn khu vực chung',
-    type: 'Điện',
-    worker: 'Lê Minh Cường',
-    dueDate: '2026-10-29',
-    priority: 'Thấp',
-    status: 'Hoàn thành',
-    feedback: '',
-  },
-];
-
-const initialPayments = Array.from({ length: 100 }, (_, i) => ({
-  id: i + 1,
-  name: `Doanh nghiệp ${String(i + 1).padStart(3, '0')}`,
-  amount: 2_000_000,
-  status: i < 76 ? 'Đã thanh toán' : i < 86 ? 'Chưa thanh toán' : 'Sắp đến hạn',
-  paidBy: i === 0 ? 'Người thanh toán thay' : '',
-}));
-
-const initialActivities = [
-  'Đào tạo an toàn lao động',
-  'Họp nhóm định kỳ',
-  'Vệ sinh nơi làm việc',
-  'Tập huấn phòng cháy chữa cháy',
-  'Hoạt động thể thao',
-  'Sinh hoạt văn hóa',
-  'Chương trình thiện nguyện',
-  'Tập huấn kỹ năng nghề',
-  'Ngày hội gia đình',
-  'Tổng kết cuối năm',
-];
+type Transaction = {
+  id: number;
+  type: 'Thu' | 'Chi';
+  amount: number;
+  note: string;
+};
 
 const money = (amount: number) =>
   new Intl.NumberFormat('vi-VN', {
@@ -115,23 +57,25 @@ const money = (amount: number) =>
     maximumFractionDigits: 0,
   }).format(amount);
 
-const badge = (value: string) => {
-  if (value === 'Hoàn thành' || value === 'Đã thanh toán') {
-    return 'bg-emerald-50 text-emerald-700';
-  }
-  if (value === 'Đang thực hiện' || value === 'Sắp đến hạn') {
-    return 'bg-blue-50 text-blue-700';
-  }
-  if (
-    value === 'Cao' ||
-    value === 'Chưa thanh toán' ||
-    value === 'Chờ xử lý' ||
-    value === 'Cần xem xét'
-  ) {
-    return 'bg-amber-50 text-amber-700';
-  }
-  return 'bg-slate-100 text-slate-600';
-};
+const inputClass =
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#172b4d] focus:ring-2 focus:ring-slate-200';
+
+const buttonClass =
+  'inline-flex items-center justify-center rounded-lg bg-[#172b4d] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#243c63] disabled:cursor-not-allowed disabled:opacity-50';
+
+const secondaryButtonClass =
+  'rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50';
+
+function EmptyState({ message }: { message: string }) {
+  return (
+    <div className="rounded-xl border border-dashed border-slate-300 px-4 py-12 text-center">
+      <p className="text-sm font-medium text-slate-700">{message}</p>
+      <p className="mt-1 text-xs text-slate-400">
+        Dữ liệu sẽ hiển thị tại đây khi được thêm vào hệ thống.
+      </p>
+    </div>
+  );
+}
 
 export default function DashboardWorkspace({
   email,
@@ -139,121 +83,123 @@ export default function DashboardWorkspace({
   logoutButton,
 }: Props) {
   const [section, setSection] = useState('Tổng quan');
-  const [workers, setWorkers] = useState(initialWorkers);
-  const [tasks, setTasks] = useState(initialTasks);
-  const [payments, setPayments] = useState(initialPayments);
-  const [activities, setActivities] = useState(initialActivities);
+
+  // Dữ liệu ban đầu để trống, chưa sử dụng dữ liệu mẫu.
+  const [workers, setWorkers] = useState<Worker[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [activities, setActivities] = useState<string[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+
   const [search, setSearch] = useState('');
-  const [taskFilter, setTaskFilter] = useState('Tất cả');
-  const [paymentFilter, setPaymentFilter] = useState('Tất cả');
 
-  const [taskModal, setTaskModal] = useState(false);
-  const [workerModal, setWorkerModal] = useState(false);
-  const [activityModal, setActivityModal] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 5;
 
-  const [editingTask, setEditingTask] = useState<number | null>(null);
-  const [editingWorker, setEditingWorker] = useState<number | null>(null);
-  const [editingActivity, setEditingActivity] = useState<number | null>(null);
-
+  // Form công việc
+  const [showTaskForm, setShowTaskForm] = useState(false);
   const [taskTitle, setTaskTitle] = useState('');
   const [taskType, setTaskType] = useState('Điện');
-  const [taskWorker, setTaskWorker] = useState(initialWorkers[0].name);
-  const [taskDue, setTaskDue] = useState('2026-11-05');
-  const [taskPriority, setTaskPriority] = useState<Priority>('Trung bình');
+  const [taskWorker, setTaskWorker] = useState('');
+  const [taskDue, setTaskDue] = useState('');
 
+  // Form người lao động
+  const [showWorkerForm, setShowWorkerForm] = useState(false);
   const [workerName, setWorkerName] = useState('');
   const [workerSkill, setWorkerSkill] = useState('Điện');
   const [workerPhone, setWorkerPhone] = useState('');
 
+  // Form hoạt động
+  const [showActivityForm, setShowActivityForm] = useState(false);
   const [activityName, setActivityName] = useState('');
-  const [feedbackTask, setFeedbackTask] = useState<number | null>(null);
-  const [feedbackText, setFeedbackText] = useState('');
-  const [ownerReply, setOwnerReply] = useState('');
-  const [replyTask, setReplyTask] = useState<number | null>(null);
 
-  const [income, setIncome] = useState(50_000_000);
-  const [expense, setExpense] = useState(18_000_000);
-  const [transactionType, setTransactionType] = useState<'Thu' | 'Chi'>('Thu');
+  // Form thu chi
+  const [transactionType, setTransactionType] =
+    useState<'Thu' | 'Chi'>('Thu');
   const [transactionAmount, setTransactionAmount] = useState('');
   const [transactionNote, setTransactionNote] = useState('');
-  const [transactions, setTransactions] = useState<
-    { id: number; type: string; amount: number; note: string }[]
-  >([]);
 
-  const stats = useMemo(
-    () => [
-      {
-        label: 'Người lao động',
-        value: workers.length,
-        note: 'Hồ sơ đang quản lý',
-        icon: '♙',
-        color: 'bg-violet-50 text-violet-700',
-      },
-      {
-        label: 'Tổng công việc',
-        value: tasks.length,
-        note: 'Công việc trong hệ thống',
-        icon: '▤',
-        color: 'bg-blue-50 text-blue-700',
-      },
-      {
-        label: 'Chờ xử lý',
-        value: tasks.filter(
-          (t) => t.status === 'Chờ xử lý' || !!t.feedback,
-        ).length,
-        note: 'Cần theo dõi',
-        icon: '◷',
-        color: 'bg-amber-50 text-amber-700',
-      },
-      {
-        label: 'Doanh nghiệp',
-        value: payments.length,
-        note: 'Danh sách mẫu',
-        icon: '▦',
-        color: 'bg-emerald-50 text-emerald-700',
-      },
-    ],
-    [workers, tasks, payments],
-  );
+  const [editingTask, setEditingTask] = useState<number | null>(null);
+  const [editingWorker, setEditingWorker] = useState<number | null>(null);
 
-  const filteredTasks = tasks.filter((task) => {
-    const keyword = search.toLowerCase();
-    const matchSearch =
-      task.title.toLowerCase().includes(keyword) ||
-      task.worker.toLowerCase().includes(keyword) ||
-      task.type.toLowerCase().includes(keyword);
+  const income = transactions
+    .filter((t) => t.type === 'Thu')
+    .reduce((sum, t) => sum + t.amount, 0);
 
-    const matchFilter =
-      taskFilter === 'Tất cả' ||
-      (taskFilter === 'Cần xem xét'
-        ? !!task.feedback
-        : task.status === taskFilter);
+  const expense = transactions
+    .filter((t) => t.type === 'Chi')
+    .reduce((sum, t) => sum + t.amount, 0);
 
-    return matchSearch && matchFilter;
-  });
+  const navItems = [
+    'Tổng quan',
+    'Công việc',
+    'Người lao động',
+    'Doanh nghiệp & thanh toán',
+    'Văn hóa & hoạt động',
+    'Thu chi',
+    'Dịch vụ công',
+  ];
 
-  const filteredPayments = payments.filter((p) => {
-    const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase());
-    const matchesFilter =
-      paymentFilter === 'Tất cả' || p.status === paymentFilter;
-    return matchesSearch && matchesFilter;
-  });
+  const today = new Intl.DateTimeFormat('vi-VN', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date());
 
-  const paidCount = payments.filter(
-    (p) => p.status === 'Đã thanh toán',
-  ).length;
-  const outstanding = payments
-    .filter((p) => p.status !== 'Đã thanh toán')
-    .reduce((sum, p) => sum + p.amount, 0);
+  const [loadingTasks, setLoadingTasks] = useState(true);
+  const [taskError, setTaskError] = useState('');
 
-  function openNewTask() {
-    setEditingTask(null);
-    setTaskTitle('');
-    setTaskType('Điện');
-    setTaskWorker(workers[0]?.name ?? '');
-    setTaskDue('2026-11-05');
-    setTaskPriority('Trung bình');
-    setTaskModal(true);
+  useEffect(() => {
+    async function fetchTasks() {
+      try {
+        setLoadingTasks(true);
+        setTaskError('');
+
+        const response = await fetch('/api/tasks', {
+          method: 'GET',
+          cache: 'no-store',
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || 'Không thể tải danh sách công việc');
+        }
+
+        const apiTasks: ApiTask[] = Array.isArray(data) ? data : [];
+
+        setTasks(
+          apiTasks.map((item) => ({
+            id: Number(item.id),
+            title: item.title,
+            type: item.skill?.name || 'Chưa phân loại',
+            worker: 'Chưa phân công',
+            dueDate: item.dueDate || '',
+            status:
+              item.status === 'COMPLETED'
+                ? 'Hoàn thành'
+                : item.status === 'IN_PROGRESS'
+                  ? 'Đang thực hiện'
+                  : 'Chờ xử lý',
+          })),
+        );
+      } catch (error) {
+        setTaskError(
+          error instanceof Error
+            ? error.message
+            : 'Đã xảy ra lỗi khi tải công việc',
+        );
+      } finally {
+        setLoadingTasks(false);
+      }
+    }
+
+    fetchTasks();
+  }, []);
+
+  function changeSection(value: string) {
+    setSection(value);
+    setSearch('');
   }
 
   function saveTask(e: FormEvent<HTMLFormElement>) {
@@ -266,62 +212,73 @@ export default function DashboardWorkspace({
         old.map((task) =>
           task.id === editingTask
             ? {
-                ...task,
-                title: taskTitle.trim(),
-                type: taskType,
-                worker: taskWorker,
-                dueDate: taskDue,
-                priority: taskPriority,
-              }
+              ...task,
+              title: taskTitle.trim(),
+              type: taskType,
+              worker: taskWorker,
+              dueDate: taskDue,
+            }
             : task,
         ),
       );
     } else {
       setTasks((old) => [
+        ...old,
         {
-          id: Math.max(0, ...old.map((t) => t.id)) + 1,
+          id: Date.now(),
           title: taskTitle.trim(),
           type: taskType,
           worker: taskWorker,
           dueDate: taskDue,
-          priority: taskPriority,
           status: 'Chờ xử lý',
-          feedback: '',
         },
-        ...old,
       ]);
     }
 
-    setTaskModal(false);
+    closeTaskForm();
   }
 
-  function editTask(task: Task) {
+  function openEditTask(task: Task) {
     setEditingTask(task.id);
     setTaskTitle(task.title);
     setTaskType(task.type);
     setTaskWorker(task.worker);
     setTaskDue(task.dueDate);
-    setTaskPriority(task.priority);
-    setTaskModal(true);
+    setShowTaskForm(true);
+  }
+
+  function closeTaskForm() {
+    setShowTaskForm(false);
+    setEditingTask(null);
+    setTaskTitle('');
+    setTaskType('Điện');
+    setTaskWorker('');
+    setTaskDue('');
   }
 
   function saveWorker(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
     if (!workerName.trim()) return;
 
     if (editingWorker !== null) {
       setWorkers((old) =>
-        old.map((w) =>
-          w.id === editingWorker
-            ? { ...w, name: workerName, skill: workerSkill, phone: workerPhone }
-            : w,
+        old.map((worker) =>
+          worker.id === editingWorker
+            ? {
+              ...worker,
+              name: workerName.trim(),
+              skill: workerSkill,
+              phone: workerPhone.trim(),
+            }
+            : worker,
         ),
       );
     } else {
       setWorkers((old) => [
         ...old,
         {
-          id: Math.max(0, ...old.map((w) => w.id)) + 1,
+          id: Date.now(),
           name: workerName.trim(),
           skill: workerSkill,
           phone: workerPhone.trim(),
@@ -329,73 +286,45 @@ export default function DashboardWorkspace({
       ]);
     }
 
-    setWorkerModal(false);
-    setWorkerName('');
-    setWorkerPhone('');
+    closeWorkerForm();
+  }
+
+  function openEditWorker(worker: Worker) {
+    setEditingWorker(worker.id);
+    setWorkerName(worker.name);
+    setWorkerSkill(worker.skill);
+    setWorkerPhone(worker.phone);
+    setShowWorkerForm(true);
+  }
+
+  function closeWorkerForm() {
+    setShowWorkerForm(false);
     setEditingWorker(null);
+    setWorkerName('');
+    setWorkerSkill('Điện');
+    setWorkerPhone('');
   }
 
   function saveActivity(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
     if (!activityName.trim()) return;
 
-    if (editingActivity !== null) {
-      setActivities((old) =>
-        old.map((a, i) => (i === editingActivity ? activityName.trim() : a)),
-      );
-    } else {
-      setActivities((old) => [...old, activityName.trim()]);
-    }
-
-    setActivityModal(false);
+    setActivities((old) => [...old, activityName.trim()]);
     setActivityName('');
-    setEditingActivity(null);
+    setShowActivityForm(false);
   }
 
-  function submitFeedback(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (feedbackTask === null || !feedbackText.trim()) return;
-
-    setTasks((old) =>
-      old.map((task) =>
-        task.id === feedbackTask
-          ? { ...task, feedback: feedbackText.trim() }
-          : task,
-      ),
-    );
-
-    setFeedbackTask(null);
-    setFeedbackText('');
-  }
-
-  function submitReply(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (replyTask === null || !ownerReply.trim()) return;
-
-    setTasks((old) =>
-      old.map((task) =>
-        task.id === replyTask
-          ? {
-              ...task,
-              feedback: `${task.feedback}\nPhản hồi chủ doanh nghiệp: ${ownerReply.trim()}`,
-            }
-          : task,
-      ),
-    );
-
-    setReplyTask(null);
-    setOwnerReply('');
-  }
-
-  function recordTransaction(e: FormEvent<HTMLFormElement>) {
+  function saveTransaction(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     const amount = Number(transactionAmount);
+
     if (!amount || amount <= 0 || !transactionNote.trim()) return;
 
     setTransactions((old) => [
       {
-        id: Math.max(0, ...old.map((t) => t.id)) + 1,
+        id: Date.now(),
         type: transactionType,
         amount,
         note: transactionNote.trim(),
@@ -403,58 +332,20 @@ export default function DashboardWorkspace({
       ...old,
     ]);
 
-    if (transactionType === 'Thu') {
-      setIncome((old) => old + amount);
-    } else {
-      setExpense((old) => old + amount);
-    }
-
     setTransactionAmount('');
     setTransactionNote('');
   }
 
-  function exportPayments() {
-    const rows = [
-      ['Mã', 'Doanh nghiệp', 'Số tiền', 'Trạng thái', 'Người thanh toán thay'],
-      ...payments.map((p) => [
-        String(p.id),
-        p.name,
-        String(p.amount),
-        p.status,
-        p.paidBy,
-      ]),
-    ];
-
-    const csv =
-      '\uFEFF' +
-      rows
-        .map((row) =>
-          row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(','),
-        )
-        .join('\r\n');
-
-    const url = URL.createObjectURL(
-      new Blob([csv], { type: 'text/csv;charset=utf-8;' }),
-    );
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'bao-cao-thanh-toan.csv';
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
   function exportTasks() {
     const rows = [
-      ['Mã', 'Công việc', 'Loại', 'Người phụ trách', 'Hạn', 'Ưu tiên', 'Trạng thái', 'Phản hồi'],
-      ...tasks.map((t) => [
-        String(t.id),
-        t.title,
-        t.type,
-        t.worker,
-        t.dueDate,
-        t.priority,
-        t.status,
-        t.feedback,
+      ['Mã', 'Công việc', 'Loại', 'Người phụ trách', 'Hạn', 'Trạng thái'],
+      ...tasks.map((task) => [
+        String(task.id),
+        task.title,
+        task.type,
+        task.worker,
+        task.dueDate,
+        task.status,
       ]),
     ];
 
@@ -469,929 +360,933 @@ export default function DashboardWorkspace({
     const url = URL.createObjectURL(
       new Blob([csv], { type: 'text/csv;charset=utf-8;' }),
     );
+
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'bao-cao-cong-viec.csv';
+    link.download = 'danh-sach-cong-viec.csv';
     link.click();
+
     URL.revokeObjectURL(url);
   }
 
-  const navItems = [
-    ['Tổng quan', '▦'],
-    ['Công việc', '✓'],
-    ['Người lao động', '♙'],
-    ['Doanh nghiệp & thanh toán', '▣'],
-    ['Văn hóa & hoạt động', '☆'],
-    ['Thu chi', '₫'],
-    ['Dịch vụ công', '⌂'],
-  ];
+  const filteredTasks = tasks.filter((task) =>
+    `${task.title} ${task.type} ${task.worker}`
+      .toLowerCase()
+      .includes(search.toLowerCase()),
+  );
 
-  const today = new Intl.DateTimeFormat('vi-VN', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Ho_Chi_Minh',
-  }).format(new Date());
+  const totalPages = Math.ceil(filteredTasks.length / pageSize);
 
-  const inputClass =
-    'mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100';
-  const labelClass = 'text-sm font-medium text-slate-700';
-  const buttonClass =
-    'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50';
+  const paginatedTasks = filteredTasks.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
+
+  useEffect(() => {
+    if (totalPages > 0 && currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const filteredWorkers = workers.filter((worker) =>
+    `${worker.name} ${worker.skill}`
+      .toLowerCase()
+      .includes(search.toLowerCase()),
+  );
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-800">
+    <main className="min-h-screen bg-[#f5f6f8] text-slate-800">
+      {/* Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
-        <div className="flex h-[76px] items-center gap-3 border-b border-slate-100 px-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-xl font-bold text-white">
+        <div className="flex h-[76px] items-center gap-3 border-b border-slate-100 px-6">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#172b4d] text-lg font-bold text-white">
             W
           </div>
+
           <div>
             <p className="font-bold text-slate-900">WorkSpace</p>
-            <p className="text-[10px] tracking-widest text-slate-400">
-              QUẢN LÝ DOANH NGHIỆP
+            <p className="text-[10px] tracking-wider text-slate-400">
+              QUẢN LÝ CÔNG VIỆC
             </p>
           </div>
         </div>
 
-        <div className="px-3 py-6">
-          <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-6">
+          <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
             Menu chính
           </p>
-          <nav className="space-y-1">
-            {navItems.map(([label, icon]) => (
-              <button
-                key={label}
-                type="button"
-                onClick={() => {
-                  setSection(label);
-                  setSearch('');
-                }}
-                className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${
-                  section === label
-                    ? 'bg-indigo-50 text-indigo-700'
-                    : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                <span className="w-5 text-center text-lg">{icon}</span>
-                <span>{label}</span>
-                {label === 'Công việc' && tasks.some((t) => t.feedback) && (
-                  <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">
-                    {tasks.filter((t) => t.feedback).length}
-                  </span>
-                )}
-              </button>
-            ))}
-          </nav>
-        </div>
 
-        <div className="mt-auto border-t border-slate-100 p-4">
+          {navItems.map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => changeSection(item)}
+              className={`w-full rounded-lg px-3 py-3 text-left text-sm font-medium transition cursor-pointer ${section === item
+                ? 'bg-slate-100 text-[#172b4d]'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+            >
+              {item}
+            </button>
+          ))}
+        </nav>
+
+        <div className="border-t border-slate-100 p-4">
           <div className="rounded-xl bg-slate-50 p-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 font-semibold text-indigo-700">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 font-semibold text-[#172b4d]">
               {email.slice(0, 1).toUpperCase()}
             </div>
-            <p className="mt-2 truncate text-sm font-semibold">{email}</p>
-            <p className="text-xs text-slate-500">{roleLabel}</p>
+
+            <p className="mt-2 truncate text-sm font-semibold text-slate-800">
+              {email}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">{roleLabel}</p>
+
             <div className="mt-3">{logoutButton}</div>
           </div>
         </div>
       </aside>
 
+      {/* Main content */}
       <section className="min-h-screen lg:ml-64">
-        <header className="sticky top-0 z-20 flex min-h-[76px] flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:px-7">
+        <header className="sticky top-0 z-20 flex min-h-[76px] flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-7">
           <div>
             <p className="text-xs text-slate-500">{today}</p>
-            <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+            <h1 className="mt-1 text-xl font-bold text-slate-900">
               {section}
             </h1>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="hidden rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 sm:inline-flex">
-              ● Hệ thống quản lý
-            </span>
-            <div className="lg:hidden">{logoutButton}</div>
-          </div>
+
+          <div className="lg:hidden">{logoutButton}</div>
         </header>
 
         <div className="space-y-6 p-4 sm:p-7">
-          <div className="rounded-2xl bg-gradient-to-r from-indigo-700 via-indigo-600 to-violet-600 p-6 text-white shadow-lg shadow-indigo-100 sm:p-8">
-            <p className="text-sm text-indigo-100">Xin chào, {roleLabel}</p>
-            <h2 className="mt-2 text-2xl font-bold sm:text-3xl">
-              Quản lý công việc hiệu quả hơn
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-indigo-100">
-              Theo dõi người lao động, phân công dịch vụ, quản lý thanh toán
-              và kiểm soát thu chi tại một nơi.
+          {/* Welcome */}
+          <div className="rounded-xl bg-[#172b4d] p-6 text-white sm:p-8">
+            <p className="text-sm text-slate-300">
+              Xin chào, {roleLabel}
             </p>
-            <button
-              type="button"
-              onClick={openNewTask}
-              className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50"
-            >
-              <span className="text-lg">+</span> Tạo công việc mới
-            </button>
+
+            <h2 className="mt-2 text-2xl font-bold">
+              Chào mừng đến với WorkSpace
+            </h2>
+
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+              Quản lý công việc, người lao động, hoạt động và tài chính
+              doanh nghiệp trên cùng một hệ thống.
+            </p>
           </div>
 
+          {/* Overview */}
           {section === 'Tổng quan' && (
             <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {stats.map((stat) => (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                  {
+                    label: 'Người lao động',
+                    value: workers.length,
+                  },
+                  {
+                    label: 'Tổng công việc',
+                    value: tasks.length,
+                  },
+                  {
+                    label: 'Chờ xử lý',
+                    value: tasks.filter(
+                      (task) => task.status === 'Chờ xử lý',
+                    ).length,
+                  },
+                  {
+                    label: 'Hoạt động',
+                    value: activities.length,
+                  },
+                ].map((item) => (
                   <div
-                    key={stat.label}
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                    key={item.label}
+                    className="rounded-xl border border-slate-200 bg-white p-5"
                   >
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <p className="text-sm text-slate-500">{stat.label}</p>
-                        <p className="mt-3 text-3xl font-bold text-slate-900">
-                          {stat.value}
-                        </p>
-                      </div>
-                      <span
-                        className={`flex h-11 w-11 items-center justify-center rounded-xl text-xl ${stat.color}`}
-                      >
-                        {stat.icon}
-                      </span>
-                    </div>
-                    <p className="mt-3 text-xs text-slate-400">{stat.note}</p>
+                    <p className="text-sm text-slate-500">{item.label}</p>
+                    <p className="mt-3 text-3xl font-bold text-slate-900">
+                      {item.value}
+                    </p>
                   </div>
                 ))}
               </div>
 
-              <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 xl:col-span-2">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h3 className="font-bold text-slate-900">
-                        Công việc gần đây
-                      </h3>
-                      <p className="mt-1 text-sm text-slate-500">
-                        Theo dõi tiến độ và phản hồi của người lao động
-                      </p>
-                    </div>
+              <div className="grid gap-5 xl:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 bg-white p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="font-bold text-slate-900">
+                      Công việc gần đây
+                    </h3>
+
                     <button
                       type="button"
-                      onClick={() => setSection('Công việc')}
-                      className="cursor-pointer text-sm font-semibold text-indigo-600 hover:text-indigo-800"
+                      onClick={() => changeSection('Công việc')}
+                      className="text-sm font-medium text-[#172b4d] hover:underline cursor-pointer"
                     >
-                      Xem tất cả →
+                      Xem tất cả
                     </button>
                   </div>
-                  <div className="mt-5 space-y-3">
-                    {tasks.slice(0, 4).map((task) => (
-                      <div
-                        key={task.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">
+
+                  <div className="mt-4 space-y-3">
+                    {tasks.length === 0 ? (
+                      <EmptyState message="Chưa có công việc nào" />
+                    ) : (
+                      tasks.slice(0, 5).map((task) => (
+                        <div
+                          key={task.id}
+                          className="rounded-lg border border-slate-100 p-3"
+                        >
+                          <p className="text-sm font-semibold">
                             {task.title}
                           </p>
                           <p className="mt-1 text-xs text-slate-500">
-                            {task.worker} · {task.type}
+                            {task.worker} · Hạn {task.dueDate}
+                          </p>
+                          <p className="mt-2 text-xs text-slate-600">
+                            {task.status}
                           </p>
                         </div>
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${badge(
-                            task.feedback ? 'Cần xem xét' : task.status,
-                          )}`}
-                        >
-                          {task.feedback ? 'Cần xem xét' : task.status}
-                        </span>
-                      </div>
-                    ))}
+                      ))
+                    )}
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="rounded-xl border border-slate-200 bg-white p-5">
                   <h3 className="font-bold text-slate-900">
-                    Tổng quan tài chính
+                    Tổng quan thu chi
                   </h3>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Số liệu mẫu
-                  </p>
+
                   <div className="mt-5 space-y-4">
-                    <div className="rounded-xl bg-emerald-50 p-4">
-                      <p className="text-sm text-emerald-700">Tổng thu</p>
-                      <p className="mt-1 text-xl font-bold text-emerald-800">
+                    <div className="rounded-lg bg-slate-50 p-4">
+                      <p className="text-sm text-slate-500">Tổng thu</p>
+                      <p className="mt-2 text-xl font-bold text-emerald-700">
                         {money(income)}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-rose-50 p-4">
-                      <p className="text-sm text-rose-700">Tổng chi</p>
-                      <p className="mt-1 text-xl font-bold text-rose-800">
+
+                    <div className="rounded-lg bg-slate-50 p-4">
+                      <p className="text-sm text-slate-500">Tổng chi</p>
+                      <p className="mt-2 text-xl font-bold text-rose-700">
                         {money(expense)}
                       </p>
                     </div>
+
                     <div className="border-t border-slate-100 pt-4">
-                      <p className="text-sm text-slate-500">Số dư hiện tại</p>
-                      <p className="mt-1 text-2xl font-bold text-slate-900">
+                      <p className="text-sm text-slate-500">Số dư</p>
+                      <p className="mt-2 text-2xl font-bold text-slate-900">
                         {money(income - expense)}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSection('Thu chi')}
-                      className="w-full cursor-pointer rounded-xl border border-slate-200 py-2.5 text-sm font-semibold hover:bg-slate-50"
-                    >
-                      Quản lý thu chi
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-bold text-slate-900">
-                      Thanh toán định kỳ
-                    </h3>
-                    <p className="mt-1 text-sm text-slate-500">
-                      Tình trạng thanh toán của {payments.length} doanh nghiệp
-                      mẫu
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSection('Doanh nghiệp & thanh toán')}
-                    className="cursor-pointer text-sm font-semibold text-indigo-600"
-                  >
-                    Quản lý thanh toán →
-                  </button>
-                </div>
-                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="rounded-xl bg-slate-50 p-4">
-                    <p className="text-sm text-slate-500">Đã thanh toán</p>
-                    <p className="mt-2 text-2xl font-bold text-emerald-700">
-                      {paidCount}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-400">
-                      doanh nghiệp
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-4">
-                    <p className="text-sm text-slate-500">Chưa thanh toán</p>
-                    <p className="mt-2 text-2xl font-bold text-amber-700">
-                      {payments.filter((p) => p.status === 'Chưa thanh toán').length}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-400">
-                      cần đối soát
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-4">
-                    <p className="text-sm text-slate-500">Tổng tiền chưa thu</p>
-                    <p className="mt-2 text-xl font-bold text-slate-900">
-                      {money(outstanding)}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-400">
-                      số liệu minh họa
-                    </p>
                   </div>
                 </div>
               </div>
             </>
           )}
 
+          {/* Tasks */}
           {section === 'Công việc' && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="rounded-xl border border-slate-200 bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="font-bold text-slate-900">
-                    Danh sách phân công
+                    Quản lý công việc
                   </h3>
                   <p className="mt-1 text-sm text-slate-500">
-                    Tạo, sửa, xóa công việc và xử lý phản hồi
+                    Theo dõi và phân công công việc.
                   </p>
                 </div>
-                <button type="button" className={buttonClass} onClick={openNewTask}>
+
+                <button
+                  type="button"
+                  className={`${buttonClass} cursor-pointer`}
+                  onClick={() => {
+                    if (workers.length === 0) {
+                      alert('Vui lòng thêm người lao động trước.');
+                      return;
+                    }
+                    closeTaskForm();
+                    setShowTaskForm(true);
+                  }}
+                >
                   + Tạo công việc
                 </button>
               </div>
 
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <input
-                  className={inputClass}
-                  placeholder="Tìm theo tên việc, thợ, loại dịch vụ..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                <select
-                  className={inputClass}
-                  value={taskFilter}
-                  onChange={(e) => setTaskFilter(e.target.value)}
-                >
-                  {['Tất cả', 'Chờ xử lý', 'Đang thực hiện', 'Hoàn thành', 'Cần xem xét'].map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
+              <input
+                className={`${inputClass} mt-5`}
+                placeholder="Tìm kiếm công việc..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
 
-              <div className="mt-5 space-y-4">
-                {filteredTasks.map((task) => (
-                  <div
-                    key={task.id}
-                    className="rounded-xl border border-slate-200 p-4"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <h4 className="font-semibold text-slate-900">
-                          {task.title}
-                        </h4>
-                        <p className="mt-1 text-sm text-slate-500">
-                          {task.type} · {task.worker} · Hạn {task.dueDate}
-                        </p>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <span className={`rounded-full px-2.5 py-1 text-xs ${badge(task.priority)}`}>
-                            Ưu tiên {task.priority}
-                          </span>
-                          <span className={`rounded-full px-2.5 py-1 text-xs ${badge(task.status)}`}>
-                            {task.status}
-                          </span>
-                          {task.feedback && (
-                            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-700">
-                              Có phản hồi
-                            </span>
-                          )}
+              <div className="mt-5 space-y-3">
+                {loadingTasks ? (
+                  <p className="py-5 text-center text-sm text-slate-500">
+                    Đang tải danh sách công việc...
+                  </p>
+                ) : taskError ? (
+                  <p className="py-5 text-center text-sm text-red-500">
+                    {taskError}
+                  </p>
+                ) : filteredTasks.length === 0 ? (
+                  <EmptyState message="Chưa có công việc nào" />
+                ) : (
+                  paginatedTasks.map((task) => (
+                    <div
+                      key={task.id}
+                      className="rounded-lg border border-slate-200 p-4"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h4 className="font-semibold text-slate-900">
+                            {task.title}
+                          </h4>
+                          <p className="mt-1 text-sm text-slate-500">
+                            {task.type} · {task.worker}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-400">
+                            Hạn hoàn thành: {task.dueDate}
+                          </p>
                         </div>
+
+                        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                          {task.status}
+                        </span>
                       </div>
-                      <div className="flex flex-wrap gap-2">
+
+                      <div className="mt-4 flex flex-wrap gap-2">
                         <button
                           type="button"
-                          onClick={() => editTask(task)}
-                          className="cursor-pointer rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium hover:bg-slate-50"
+                          onClick={() => openEditTask(task)}
+                          className={`${secondaryButtonClass} cursor-pointer`}
                         >
                           Sửa
                         </button>
+
+                        <select
+                          aria-label="Trạng thái công việc"
+                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm cursor-pointer"
+                          value={task.status}
+                          onChange={(e) =>
+                            setTasks((old) =>
+                              old.map((item) =>
+                                item.id === task.id
+                                  ? {
+                                    ...item,
+                                    status: e.target.value as Status,
+                                  }
+                                  : item,
+                              ),
+                            )
+                          }
+                        >
+                          <option>Chờ xử lý</option>
+                          <option>Đang thực hiện</option>
+                          <option>Hoàn thành</option>
+                        </select>
+
                         <button
                           type="button"
                           onClick={() => {
                             if (confirm('Bạn có chắc muốn xóa công việc này?')) {
-                              setTasks((old) => old.filter((t) => t.id !== task.id));
+                              setTasks((old) =>
+                                old.filter((item) => item.id !== task.id),
+                              );
                             }
                           }}
-                          className="cursor-pointer rounded-lg border border-rose-200 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                          className="rounded-lg border border-red-200 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 cursor-pointer"
                         >
                           Xóa
                         </button>
                       </div>
                     </div>
-
-                    {task.feedback && (
-                      <div className="mt-4 whitespace-pre-line rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-                        <strong>Phản hồi:</strong> {task.feedback}
-                      </div>
-                    )}
-
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <select
-                        aria-label="Cập nhật trạng thái"
-                        className="rounded-lg border border-slate-200 px-3 py-2 text-xs"
-                        value={task.status}
-                        onChange={(e) =>
-                          setTasks((old) =>
-                            old.map((t) =>
-                              t.id === task.id
-                                ? { ...t, status: e.target.value as Status }
-                                : t,
-                            ),
-                          )
-                        }
-                      >
-                        {['Chờ xử lý', 'Đang thực hiện', 'Hoàn thành'].map((s) => (
-                          <option key={s}>{s}</option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFeedbackTask(task.id);
-                          setFeedbackText('');
-                        }}
-                        className="cursor-pointer rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-                      >
-                        Thợ phản hồi
-                      </button>
-                      {task.feedback && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReplyTask(task.id);
-                            setOwnerReply('');
-                          }}
-                          className="cursor-pointer rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
-                        >
-                          Chủ phản hồi
-                        </button>
-                      )}
-                      {task.feedback && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTasks((old) =>
-                              old.map((t) =>
-                                t.id === task.id
-                                  ? { ...t, feedback: '', status: 'Chờ xử lý' }
-                                  : t,
-                              ),
-                            );
-                          }}
-                          className="cursor-pointer rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium hover:bg-slate-50"
-                        >
-                          Xử lý xong phản hồi
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-                {filteredTasks.length === 0 && (
-                  <p className="py-8 text-center text-sm text-slate-500">
-                    Không tìm thấy công việc phù hợp.
-                  </p>
+                  ))
                 )}
               </div>
+
+              {filteredTasks.length > 0 && (
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+                  <p className="text-sm text-slate-500">
+                    Hiển thị{' '}
+                    <span className="font-medium text-slate-700">
+                      {(currentPage - 1) * pageSize + 1}
+                    </span>
+                    {' - '}
+                    <span className="font-medium text-slate-700">
+                      {Math.min(currentPage * pageSize, filteredTasks.length)}
+                    </span>
+                    {' / '}
+                    <span className="font-medium text-slate-700">
+                      {filteredTasks.length}
+                    </span>
+                    {' công việc'}
+                  </p>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={currentPage === 1}
+                      onClick={() => setCurrentPage((page) => page - 1)}
+                      className="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Trước
+                    </button>
+
+                    {Array.from({ length: totalPages }, (_, index) => index + 1).map(
+                      (page) => (
+                        <button
+                          key={page}
+                          type="button"
+                          onClick={() => setCurrentPage(page)}
+                          className={`cursor-pointer rounded-lg px-3 py-2 text-sm font-medium ${currentPage === page
+                            ? 'bg-[#1E3A5F] text-white hover:bg-[#162C49]'
+                            : 'border border-slate-300 text-slate-700 hover:bg-slate-50'
+                            }`}
+                        >
+                          {page}
+                        </button>
+                      ),
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={currentPage === totalPages}
+                      onClick={() => setCurrentPage((page) => page + 1)}
+                      className="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Sau
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <button
                 type="button"
                 onClick={exportTasks}
-                className="mt-5 cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold hover:bg-slate-50"
+                className={`${secondaryButtonClass} mt-5 cursor-pointer`}
               >
-                Xuất danh sách công việc CSV
+                Xuất CSV
               </button>
             </div>
           )}
 
+          {/* Workers */}
           {section === 'Người lao động' && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="rounded-xl border border-slate-200 bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-bold">Quản lý người lao động</h3>
+                  <h3 className="font-bold text-slate-900">
+                    Quản lý người lao động
+                  </h3>
                   <p className="mt-1 text-sm text-slate-500">
-                    {workers.length} hồ sơ · Thêm, sửa và xóa hồ sơ mẫu
+                    Thêm và quản lý hồ sơ người lao động.
                   </p>
                 </div>
+
                 <button
                   type="button"
-                  className={buttonClass}
+                  className={`${buttonClass} cursor-pointer`}
                   onClick={() => {
-                    setEditingWorker(null);
-                    setWorkerName('');
-                    setWorkerSkill('Điện');
-                    setWorkerPhone('');
-                    setWorkerModal(true);
+                    closeWorkerForm();
+                    setShowWorkerForm(true);
                   }}
                 >
                   + Thêm người lao động
                 </button>
               </div>
+
               <input
-                className={inputClass}
-                placeholder="Tìm tên người lao động hoặc chuyên môn..."
+                className={`${inputClass} mt-5`}
+                placeholder="Tìm kiếm người lao động..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
+
               <div className="mt-5 overflow-x-auto">
-                <table className="w-full min-w-[650px] text-left text-sm">
+                <table className="w-full min-w-[600px] text-left text-sm">
                   <thead className="bg-slate-50 text-xs text-slate-500">
                     <tr>
-                      <th className="p-3">Người lao động</th>
+                      <th className="p-3">Họ và tên</th>
                       <th className="p-3">Chuyên môn</th>
-                      <th className="p-3">Điện thoại</th>
+                      <th className="p-3">Số điện thoại</th>
                       <th className="p-3">Thao tác</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {workers
-                      .filter((w) =>
-                        `${w.name} ${w.skill}`.toLowerCase().includes(search.toLowerCase()),
-                      )
-                      .map((worker) => (
-                        <tr key={worker.id} className="border-b border-slate-100">
-                          <td className="p-3 font-medium">{worker.name}</td>
-                          <td className="p-3">
-                            <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs text-indigo-700">
-                              {worker.skill}
-                            </span>
-                          </td>
-                          <td className="p-3 text-slate-500">{worker.phone || '—'}</td>
-                          <td className="p-3">
-                            <div className="flex gap-2">
-                              <button
-                                type="button"
-                                className="cursor-pointer text-indigo-600 hover:underline"
-                                onClick={() => {
-                                  setEditingWorker(worker.id);
-                                  setWorkerName(worker.name);
-                                  setWorkerSkill(worker.skill);
-                                  setWorkerPhone(worker.phone);
-                                  setWorkerModal(true);
-                                }}
-                              >
-                                Sửa
-                              </button>
-                              <button
-                                type="button"
-                                className="cursor-pointer text-rose-600 hover:underline"
-                                onClick={() => {
-                                  if (confirm('Xóa hồ sơ người lao động này?')) {
-                                    setWorkers((old) => old.filter((w) => w.id !== worker.id));
-                                  }
-                                }}
-                              >
-                                Xóa
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
 
-          {section === 'Doanh nghiệp & thanh toán' && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-bold">Doanh nghiệp & thanh toán</h3>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Theo dõi 100 doanh nghiệp mẫu và trạng thái thanh toán
-                  </p>
-                </div>
-                <button type="button" onClick={exportPayments} className={buttonClass}>
-                  Xuất báo cáo CSV
-                </button>
-              </div>
-              <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl bg-emerald-50 p-4">
-                  <p className="text-sm text-emerald-700">Đã thanh toán</p>
-                  <p className="mt-2 text-2xl font-bold">{paidCount}</p>
-                </div>
-                <div className="rounded-xl bg-amber-50 p-4">
-                  <p className="text-sm text-amber-700">Chưa thanh toán</p>
-                  <p className="mt-2 text-2xl font-bold">
-                    {payments.filter((p) => p.status === 'Chưa thanh toán').length}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-blue-50 p-4">
-                  <p className="text-sm text-blue-700">Sắp đến hạn</p>
-                  <p className="mt-2 text-2xl font-bold">
-                    {payments.filter((p) => p.status === 'Sắp đến hạn').length}
-                  </p>
-                </div>
-              </div>
-              <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
-                Đây là dữ liệu minh họa. Nghiệp vụ thanh toán thay cần được xác nhận bằng giao dịch và kỳ thanh toán thực tế trước khi kết luận doanh nghiệp đã trả tiền.
-              </p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <input
-                  className={inputClass}
-                  placeholder="Tìm doanh nghiệp..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                <select
-                  className={inputClass}
-                  value={paymentFilter}
-                  onChange={(e) => setPaymentFilter(e.target.value)}
-                >
-                  {['Tất cả', 'Đã thanh toán', 'Chưa thanh toán', 'Sắp đến hạn'].map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="mt-5 overflow-x-auto">
-                <table className="w-full min-w-[650px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs text-slate-500">
-                    <tr>
-                      <th className="p-3">Doanh nghiệp</th>
-                      <th className="p-3">Phí định kỳ</th>
-                      <th className="p-3">Trạng thái</th>
-                      <th className="p-3">Người trả thay</th>
-                      <th className="p-3">Cập nhật mẫu</th>
-                    </tr>
-                  </thead>
                   <tbody>
-                    {filteredPayments.map((p) => (
-                      <tr key={p.id} className="border-b border-slate-100">
-                        <td className="p-3 font-medium">{p.name}</td>
-                        <td className="p-3">{money(p.amount)}</td>
+                    {filteredWorkers.map((worker) => (
+                      <tr key={worker.id} className="border-b border-slate-100">
+                        <td className="p-3 font-medium">{worker.name}</td>
+                        <td className="p-3">{worker.skill}</td>
+                        <td className="p-3">{worker.phone || '—'}</td>
                         <td className="p-3">
-                          <span className={`rounded-full px-2.5 py-1 text-xs ${badge(p.status)}`}>
-                            {p.status}
-                          </span>
-                        </td>
-                        <td className="p-3 text-slate-500">{p.paidBy || '—'}</td>
-                        <td className="p-3">
-                          <select
-                            aria-label={`Trạng thái ${p.name}`}
-                            className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs"
-                            value={p.status}
-                            onChange={(e) =>
-                              setPayments((old) =>
-                                old.map((item) =>
-                                  item.id === p.id
-                                    ? {
-                                        ...item,
-                                        status: e.target.value,
-                                        paidBy:
-                                          e.target.value === 'Đã thanh toán'
-                                            ? item.paidBy
-                                            : '',
-                                      }
-                                    : item,
-                                ),
-                              )
-                            }
-                          >
-                            {['Đã thanh toán', 'Chưa thanh toán', 'Sắp đến hạn'].map((s) => (
-                              <option key={s}>{s}</option>
-                            ))}
-                          </select>
+                          <div className="flex gap-3">
+                            <button
+                              type="button"
+                              onClick={() => openEditWorker(worker)}
+                              className="text-[#172b4d] hover:underline cursor-pointer"
+                            >
+                              Sửa
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (confirm('Bạn có chắc muốn xóa hồ sơ này?')) {
+                                  setWorkers((old) =>
+                                    old.filter((item) => item.id !== worker.id),
+                                  );
+                                }
+                              }}
+                              className="text-red-600 hover:underline cursor-pointer"
+                            >
+                              Xóa
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+
+                {filteredWorkers.length === 0 && (
+                  <div className="mt-4">
+                    <EmptyState message="Chưa có người lao động" />
+                  </div>
+                )}
               </div>
             </div>
           )}
 
+          {/* Businesses and payments */}
+          {section === 'Doanh nghiệp & thanh toán' && (
+            <div className="rounded-xl border border-slate-200 bg-white p-5">
+              <h3 className="font-bold text-slate-900">
+                Doanh nghiệp & thanh toán
+              </h3>
+              <p className="mt-1 text-sm text-slate-500">
+                Quản lý thông tin doanh nghiệp và tình trạng thanh toán.
+              </p>
+
+              <div className="mt-5 grid gap-4 sm:grid-cols-3">
+                {[
+                  { label: 'Tổng doanh nghiệp', value: 0 },
+                  { label: 'Đã thanh toán', value: 0 },
+                  { label: 'Chưa thanh toán', value: 0 },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-lg bg-slate-50 p-4"
+                  >
+                    <p className="text-sm text-slate-500">{item.label}</p>
+                    <p className="mt-2 text-2xl font-bold text-slate-900">
+                      {item.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-5">
+                <EmptyState message="Chưa có dữ liệu doanh nghiệp" />
+              </div>
+            </div>
+          )}
+
+          {/* Activities */}
           {section === 'Văn hóa & hoạt động' && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="rounded-xl border border-slate-200 bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-bold">Văn hóa & hoạt động</h3>
+                  <h3 className="font-bold text-slate-900">
+                    Văn hóa & hoạt động
+                  </h3>
                   <p className="mt-1 text-sm text-slate-500">
-                    Danh sách 10 hoạt động mẫu; có thể thêm, sửa, xóa
+                    Quản lý các hoạt động của doanh nghiệp.
                   </p>
                 </div>
+
                 <button
                   type="button"
-                  className={buttonClass}
-                  onClick={() => {
-                    setEditingActivity(null);
-                    setActivityName('');
-                    setActivityModal(true);
-                  }}
+                  className={`${buttonClass} cursor-pointer`}
+                  onClick={() => setShowActivityForm(true)}
                 >
                   + Thêm hoạt động
                 </button>
               </div>
-              <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {activities.map((activity, index) => (
-                  <div key={`${activity}-${index}`} className="rounded-xl border border-slate-200 p-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-xl text-violet-700">
-                      ☆
-                    </div>
-                    <p className="mt-3 font-semibold">{activity}</p>
-                    <p className="mt-1 text-xs text-slate-500">Hoạt động #{index + 1}</p>
-                    <div className="mt-4 flex gap-3 text-sm">
+
+              <div className="mt-5 space-y-3">
+                {activities.length === 0 ? (
+                  <EmptyState message="Chưa có hoạt động nào" />
+                ) : (
+                  activities.map((activity, index) => (
+                    <div
+                      key={`${activity}-${index}`}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-4"
+                    >
+                      <p className="text-sm font-medium">{activity}</p>
                       <button
                         type="button"
-                        className="cursor-pointer text-indigo-600 hover:underline"
-                        onClick={() => {
-                          setEditingActivity(index);
-                          setActivityName(activity);
-                          setActivityModal(true);
-                        }}
-                      >
-                        Sửa
-                      </button>
-                      <button
-                        type="button"
-                        className="cursor-pointer text-rose-600 hover:underline"
-                        onClick={() => {
-                          if (confirm('Xóa hoạt động này?')) {
-                            setActivities((old) => old.filter((_, i) => i !== index));
-                          }
-                        }}
+                        onClick={() =>
+                          setActivities((old) =>
+                            old.filter((_, i) => i !== index),
+                          )
+                        }
+                        className="text-sm text-red-600 hover:underline cursor-pointer"
                       >
                         Xóa
                       </button>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           )}
 
+          {/* Income and expense */}
           {section === 'Thu chi' && (
             <div className="space-y-5">
               <div className="grid gap-4 sm:grid-cols-3">
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <p className="text-sm text-slate-500">Tổng thu</p>
-                  <p className="mt-2 text-2xl font-bold text-emerald-700">{money(income)}</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <p className="text-sm text-slate-500">Tổng chi</p>
-                  <p className="mt-2 text-2xl font-bold text-rose-700">{money(expense)}</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <p className="text-sm text-slate-500">Số dư</p>
-                  <p className="mt-2 text-2xl font-bold">{money(income - expense)}</p>
-                </div>
+                {[
+                  { label: 'Tổng thu', value: income },
+                  { label: 'Tổng chi', value: expense },
+                  { label: 'Số dư', value: income - expense },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-xl border border-slate-200 bg-white p-5"
+                  >
+                    <p className="text-sm text-slate-500">{item.label}</p>
+                    <p className="mt-3 text-xl font-bold text-slate-900">
+                      {money(item.value)}
+                    </p>
+                  </div>
+                ))}
               </div>
 
               <div className="grid gap-5 xl:grid-cols-2">
-                <form onSubmit={recordTransaction} className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <h3 className="font-bold">Ghi nhận giao dịch</h3>
-                  <label className={`${labelClass} mt-4 block`}>Loại giao dịch</label>
+                <form
+                  onSubmit={saveTransaction}
+                  className="rounded-xl border border-slate-200 bg-white p-5"
+                >
+                  <h3 className="font-bold text-slate-900">
+                    Ghi nhận giao dịch
+                  </h3>
+
+                  <label className="mt-5 block text-sm font-medium">
+                    Loại giao dịch
+                  </label>
                   <select
-                    className={inputClass}
+                    className={`${inputClass} mt-1.5`}
                     value={transactionType}
-                    onChange={(e) => setTransactionType(e.target.value as 'Thu' | 'Chi')}
+                    onChange={(e) =>
+                      setTransactionType(e.target.value as 'Thu' | 'Chi')
+                    }
                   >
-                    <option>Thu</option>
-                    <option>Chi</option>
+                    <option value="Thu">Thu</option>
+                    <option value="Chi">Chi</option>
                   </select>
-                  <label className={`${labelClass} mt-4 block`}>Số tiền (VND)</label>
+
+                  <label className="mt-4 block text-sm font-medium">
+                    Số tiền (VND)
+                  </label>
                   <input
-                    className={inputClass}
+                    className={`${inputClass} mt-1.5`}
                     type="number"
                     min="1"
                     required
                     value={transactionAmount}
                     onChange={(e) => setTransactionAmount(e.target.value)}
-                    placeholder="Ví dụ: 500000"
+                    placeholder="Nhập số tiền"
                   />
-                  <label className={`${labelClass} mt-4 block`}>Nội dung</label>
+
+                  <label className="mt-4 block text-sm font-medium">
+                    Nội dung
+                  </label>
                   <input
-                    className={inputClass}
+                    className={`${inputClass} mt-1.5`}
                     required
                     value={transactionNote}
                     onChange={(e) => setTransactionNote(e.target.value)}
-                    placeholder="Ví dụ: Chi phí vật tư"
+                    placeholder="Nhập nội dung giao dịch"
                   />
-                  <button type="submit" className={`${buttonClass} mt-5 w-full`}>
-                    Ghi nhận giao dịch
+
+                  <button type="submit" className={`${buttonClass} mt-5 w-full cursor-pointer`}>
+                    Lưu giao dịch
                   </button>
                 </form>
 
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <h3 className="font-bold">Giao dịch vừa ghi nhận</h3>
-                  <div className="mt-4 space-y-3">
-                    {transactions.length === 0 && (
-                      <p className="py-6 text-sm text-slate-500">
-                        Chưa có giao dịch mới trong phiên này.
-                      </p>
-                    )}
-                    {transactions.map((t) => (
-                      <div key={t.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
-                        <div>
-                          <p className="text-sm font-medium">{t.note}</p>
-                          <p className="mt-1 text-xs text-slate-500">{t.type}</p>
+                <div className="rounded-xl border border-slate-200 bg-white p-5">
+                  <h3 className="font-bold text-slate-900">
+                    Lịch sử giao dịch
+                  </h3>
+
+                  <div className="mt-5 space-y-3">
+                    {transactions.length === 0 ? (
+                      <EmptyState message="Chưa có giao dịch nào" />
+                    ) : (
+                      transactions.map((transaction) => (
+                        <div
+                          key={transaction.id}
+                          className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-3"
+                        >
+                          <div>
+                            <p className="text-sm font-medium">
+                              {transaction.note}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {transaction.type}
+                            </p>
+                          </div>
+
+                          <p
+                            className={`text-sm font-semibold ${transaction.type === 'Thu'
+                              ? 'text-emerald-700'
+                              : 'text-red-600'
+                              }`}
+                          >
+                            {transaction.type === 'Thu' ? '+' : '-'}
+                            {money(transaction.amount)}
+                          </p>
                         </div>
-                        <p className={`text-sm font-bold ${t.type === 'Thu' ? 'text-emerald-700' : 'text-rose-700'}`}>
-                          {t.type === 'Thu' ? '+' : '-'}{money(t.amount)}
-                        </p>
-                      </div>
-                    ))}
+                      ))
+                    )}
                   </div>
                 </div>
               </div>
-              <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-                Số dư hiện đang dựa trên số liệu minh họa và giao dịch trong phiên làm việc. Cần lưu vào cơ sở dữ liệu và đối soát với thanh toán thực tế trước khi sử dụng làm báo cáo tài chính.
-              </p>
             </div>
           )}
 
+          {/* Public services */}
           {section === 'Dịch vụ công' && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <h3 className="font-bold">Dịch vụ công</h3>
+            <div className="rounded-xl border border-slate-200 bg-white p-5">
+              <h3 className="font-bold text-slate-900">Dịch vụ công</h3>
               <p className="mt-2 text-sm leading-6 text-slate-500">
-                Truy cập cổng dịch vụ công chính thức để tra cứu thủ tục hành chính.
-                Các liên kết này mở trang bên ngoài; trạng thái hồ sơ chưa được tích hợp vào hệ thống.
+                Truy cập các cổng thông tin chính thức để tra cứu thủ tục
+                hành chính và dịch vụ công trực tuyến.
               </p>
+
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                {[
-                  {
-                    title: 'Cổng Dịch vụ công Quốc gia',
-                    description: 'Tra cứu thủ tục và dịch vụ công trực tuyến.',
-                    url: 'https://dichvucong.gov.vn/',
-                  },
-                  {
-                    title: 'Cổng thông tin Chính phủ',
-                    description: 'Tra cứu thông tin và văn bản chính thức.',
-                    url: 'https://chinhphu.vn/',
-                  },
-                ].map((item) => (
-                  <a
-                    key={item.title}
-                    href={item.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="rounded-xl border border-slate-200 p-5 transition hover:border-indigo-300 hover:bg-indigo-50/50"
-                  >
-                    <p className="font-semibold">{item.title} ↗</p>
-                    <p className="mt-2 text-sm text-slate-500">{item.description}</p>
-                  </a>
-                ))}
+                <a
+                  href="https://dichvucong.gov.vn/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg border border-slate-200 p-4 transition hover:border-slate-400 hover:bg-slate-50"
+                >
+                  <p className="font-semibold text-[#172b4d]">
+                    Cổng Dịch vụ công Quốc gia ↗
+                  </p>
+                  <p className="mt-2 text-sm text-slate-500">
+                    Tra cứu thủ tục và dịch vụ công trực tuyến.
+                  </p>
+                </a>
+
+                <a
+                  href="https://chinhphu.vn/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg border border-slate-200 p-4 transition hover:border-slate-400 hover:bg-slate-50"
+                >
+                  <p className="font-semibold text-[#172b4d]">
+                    Cổng thông tin Chính phủ ↗
+                  </p>
+                  <p className="mt-2 text-sm text-slate-500">
+                    Tra cứu thông tin và văn bản chính thức.
+                  </p>
+                </a>
               </div>
             </div>
           )}
         </div>
       </section>
 
-      {taskModal && (
+      {/* Task form */}
+      {showTaskForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/40 p-4">
-          <form onSubmit={saveTask} className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold">
-                {editingTask !== null ? 'Sửa công việc' : 'Tạo công việc mới'}
-              </h3>
-              <button type="button" onClick={() => setTaskModal(false)} className="cursor-pointer text-xl text-slate-400 hover:text-slate-800">×</button>
-            </div>
-            <label className={`${labelClass} mt-5 block`}>Tên công việc</label>
-            <input className={inputClass} required value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder="Ví dụ: Sửa hệ thống điện" />
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className={labelClass}>Loại dịch vụ</label>
-                <select className={inputClass} value={taskType} onChange={(e) => setTaskType(e.target.value)}>
-                  {['Điện', 'Nước', 'Điện lạnh', 'Sửa chữa', 'Khác'].map((s) => <option key={s}>{s}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className={labelClass}>Người phụ trách</label>
-                <select className={inputClass} required value={taskWorker} onChange={(e) => setTaskWorker(e.target.value)}>
-                  {workers.map((w) => <option key={w.id} value={w.name}>{w.name} — {w.skill}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className={labelClass}>Hạn hoàn thành</label>
-                <input className={inputClass} type="date" required value={taskDue} onChange={(e) => setTaskDue(e.target.value)} />
-              </div>
-              <div>
-                <label className={labelClass}>Mức độ ưu tiên</label>
-                <select className={inputClass} value={taskPriority} onChange={(e) => setTaskPriority(e.target.value as Priority)}>
-                  {['Cao', 'Trung bình', 'Thấp'].map((s) => <option key={s}>{s}</option>)}
-                </select>
-              </div>
-            </div>
-            <div className="mt-6 flex justify-end gap-3">
-              <button type="button" onClick={() => setTaskModal(false)} className="cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm">Hủy</button>
-              <button type="submit" className={buttonClass}>Lưu công việc</button>
-            </div>
-          </form>
-        </div>
-      )}
+          <form
+            onSubmit={saveTask}
+            className="my-8 w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"
+          >
+            <h3 className="text-lg font-bold text-slate-900">
+              {editingTask !== null ? 'Chỉnh sửa công việc' : 'Tạo công việc'}
+            </h3>
 
-      {workerModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <form onSubmit={saveWorker} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-bold">{editingWorker !== null ? 'Sửa hồ sơ' : 'Thêm người lao động'}</h3>
-            <label className={`${labelClass} mt-5 block`}>Họ và tên</label>
-            <input className={inputClass} required value={workerName} onChange={(e) => setWorkerName(e.target.value)} />
-            <label className={`${labelClass} mt-4 block`}>Chuyên môn</label>
-            <select className={inputClass} value={workerSkill} onChange={(e) => setWorkerSkill(e.target.value)}>
-              {['Điện', 'Nước', 'Điện lạnh', 'Sửa chữa', 'Khác'].map((s) => <option key={s}>{s}</option>)}
+            <label className="mt-5 block text-sm font-medium">
+              Tên công việc
+            </label>
+            <input
+              className={`${inputClass} mt-1.5`}
+              required
+              value={taskTitle}
+              onChange={(e) => setTaskTitle(e.target.value)}
+              placeholder="Nhập tên công việc"
+            />
+
+            <label className="mt-4 block text-sm font-medium">
+              Loại dịch vụ
+            </label>
+            <select
+              className={`${inputClass} mt-1.5`}
+              value={taskType}
+              onChange={(e) => setTaskType(e.target.value)}
+            >
+              <option>Điện</option>
+              <option>Nước</option>
+              <option>Điện lạnh</option>
+              <option>Sửa chữa</option>
+              <option>Khác</option>
             </select>
-            <label className={`${labelClass} mt-4 block`}>Số điện thoại</label>
-            <input className={inputClass} value={workerPhone} onChange={(e) => setWorkerPhone(e.target.value)} />
+
+            <label className="mt-4 block text-sm font-medium">
+              Người phụ trách
+            </label>
+            <select
+              className={`${inputClass} mt-1.5`}
+              required
+              value={taskWorker}
+              onChange={(e) => setTaskWorker(e.target.value)}
+            >
+              <option value="">Chọn người phụ trách</option>
+              {workers.map((worker) => (
+                <option key={worker.id} value={worker.name}>
+                  {worker.name} - {worker.skill}
+                </option>
+              ))}
+            </select>
+
+            <label className="mt-4 block text-sm font-medium">
+              Hạn hoàn thành
+            </label>
+            <input
+              className={`${inputClass} mt-1.5`}
+              type="date"
+              required
+              value={taskDue}
+              onChange={(e) => setTaskDue(e.target.value)}
+            />
+
             <div className="mt-6 flex justify-end gap-3">
-              <button type="button" onClick={() => setWorkerModal(false)} className="cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm">Hủy</button>
-              <button type="submit" className={buttonClass}>Lưu hồ sơ</button>
+              <button
+                type="button"
+                onClick={closeTaskForm}
+                className={`${secondaryButtonClass} cursor-pointer`}
+              >
+                Hủy
+              </button>
+              <button type="submit" className={`${buttonClass} cursor-pointer`}>
+                Lưu công việc
+              </button>
             </div>
           </form>
         </div>
       )}
 
-      {activityModal && (
+      {/* Worker form */}
+      {showWorkerForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <form onSubmit={saveActivity} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-bold">{editingActivity !== null ? 'Sửa hoạt động' : 'Thêm hoạt động'}</h3>
-            <label className={`${labelClass} mt-5 block`}>Tên hoạt động</label>
-            <input className={inputClass} required value={activityName} onChange={(e) => setActivityName(e.target.value)} placeholder="Nhập tên hoạt động" />
+          <form
+            onSubmit={saveWorker}
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+          >
+            <h3 className="text-lg font-bold text-slate-900">
+              {editingWorker !== null
+                ? 'Chỉnh sửa hồ sơ'
+                : 'Thêm người lao động'}
+            </h3>
+
+            <label className="mt-5 block text-sm font-medium">
+              Họ và tên
+            </label>
+            <input
+              className={`${inputClass} mt-1.5`}
+              required
+              value={workerName}
+              onChange={(e) => setWorkerName(e.target.value)}
+              placeholder="Nhập họ và tên"
+            />
+
+            <label className="mt-4 block text-sm font-medium">
+              Chuyên môn
+            </label>
+            <select
+              className={`${inputClass} mt-1.5`}
+              value={workerSkill}
+              onChange={(e) => setWorkerSkill(e.target.value)}
+            >
+              <option>Điện</option>
+              <option>Nước</option>
+              <option>Điện lạnh</option>
+              <option>Sửa chữa</option>
+              <option>Khác</option>
+            </select>
+
+            <label className="mt-4 block text-sm font-medium">
+              Số điện thoại
+            </label>
+            <input
+              className={`${inputClass} mt-1.5`}
+              value={workerPhone}
+              onChange={(e) => setWorkerPhone(e.target.value)}
+              placeholder="Nhập số điện thoại"
+            />
+
             <div className="mt-6 flex justify-end gap-3">
-              <button type="button" onClick={() => setActivityModal(false)} className="cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm">Hủy</button>
-              <button type="submit" className={buttonClass}>Lưu hoạt động</button>
+              <button
+                type="button"
+                onClick={closeWorkerForm}
+                className={secondaryButtonClass}
+              >
+                Hủy
+              </button>
+              <button type="submit" className={`${buttonClass} cursor-pointer`}>
+                Lưu hồ sơ
+              </button>
             </div>
           </form>
         </div>
       )}
 
-      {feedbackTask !== null && (
+      {/* Activity form */}
+      {showActivityForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <form onSubmit={submitFeedback} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-bold">Phản hồi công việc</h3>
-            <p className="mt-2 text-sm text-slate-500">Ví dụ: Công việc này không phù hợp với chuyên môn của tôi.</p>
-            <textarea className={inputClass} rows={4} required value={feedbackText} onChange={(e) => setFeedbackText(e.target.value)} placeholder="Nhập phản hồi..." />
-            <div className="mt-5 flex justify-end gap-3">
-              <button type="button" onClick={() => setFeedbackTask(null)} className="cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm">Hủy</button>
-              <button type="submit" className={buttonClass}>Gửi phản hồi</button>
-            </div>
-          </form>
-        </div>
-      )}
+          <form
+            onSubmit={saveActivity}
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+          >
+            <h3 className="text-lg font-bold text-slate-900">
+              Thêm hoạt động
+            </h3>
 
-      {replyTask !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <form onSubmit={submitReply} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-bold">Phản hồi của chủ doanh nghiệp</h3>
-            <textarea className={inputClass} rows={4} required value={ownerReply} onChange={(e) => setOwnerReply(e.target.value)} placeholder="Nhập phản hồi hoặc hướng xử lý..." />
-            <div className="mt-5 flex justify-end gap-3">
-              <button type="button" onClick={() => setReplyTask(null)} className="cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm">Hủy</button>
-              <button type="submit" className={buttonClass}>Gửi phản hồi</button>
+            <label className="mt-5 block text-sm font-medium">
+              Tên hoạt động
+            </label>
+            <input
+              className={`${inputClass} mt-1.5`}
+              required
+              value={activityName}
+              onChange={(e) => setActivityName(e.target.value)}
+              placeholder="Nhập tên hoạt động"
+            />
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowActivityForm(false);
+                  setActivityName('');
+                }}
+                className={secondaryButtonClass}
+              >
+                Hủy
+              </button>
+              <button type="submit" className={buttonClass}>
+                Lưu hoạt động
+              </button>
             </div>
           </form>
         </div>

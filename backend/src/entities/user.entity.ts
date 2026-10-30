@@ -8,7 +8,7 @@ import { Role } from '../common/enums/role.enum';
 
 @Entity('users')
 export class User {
-    @PrimaryGeneratedColumn('uuid')
+    @PrimaryGeneratedColumn({ type: 'bigint' })
     id: string;
 
     @Column({type: 'text', unique: true})

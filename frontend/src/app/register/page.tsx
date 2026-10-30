@@ -1,8 +1,9 @@
+
 'use client';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { isValidEmail, passwordRules } from '@/lib/validation';
@@ -15,6 +16,9 @@ const ROLES = [
 export default function RegisterPage() {
   const router = useRouter();
 
+  const [toast, setToast] = useState('');
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -22,35 +26,63 @@ export default function RegisterPage() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
-
-  const [emailError, setEmailError] = useState('');
-  const [confirmError, setConfirmError] = useState('');
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const passwordOk = passwordRules.every((rule) =>
     rule.test(password),
   );
 
+  function showToast(message: string) {
+    setToast(message);
+
+    if (toastTimer.current) {
+      clearTimeout(toastTimer.current);
+    }
+
+    toastTimer.current = setTimeout(() => {
+      setToast('');
+      toastTimer.current = null;
+    }, 3000);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) {
+        clearTimeout(toastTimer.current);
+      }
+    };
+  }, []);
+
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    setError('');
-    setEmailError('');
-    setConfirmError('');
+    if (!email.trim()) {
+      showToast('Vui lòng nhập email.');
+      return;
+    }
 
-    if (!isValidEmail(email)) {
-      setEmailError('Email không đúng định dạng.');
+    if (!isValidEmail(email.trim())) {
+      showToast('Email không đúng định dạng.');
+      return;
+    }
+
+    if (!password) {
+      showToast('Vui lòng nhập mật khẩu.');
       return;
     }
 
     if (!passwordOk) {
-      setError('Vui lòng đáp ứng đầy đủ các yêu cầu mật khẩu.');
+      showToast('Mật khẩu chưa đáp ứng đầy đủ yêu cầu.');
+      return;
+    }
+
+    if (!confirm) {
+      showToast('Vui lòng nhập lại mật khẩu.');
       return;
     }
 
     if (password !== confirm) {
-      setConfirmError('Mật khẩu nhập lại không khớp.');
+      showToast('Mật khẩu nhập lại không khớp.');
       return;
     }
 
@@ -62,30 +94,36 @@ export default function RegisterPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email, password, role }),
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+          role,
+        }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.message ?? 'Đăng ký thất bại. Vui lòng thử lại.');
+        showToast(
+          data.message ?? 'Đăng ký thất bại. Vui lòng thử lại.',
+        );
         return;
       }
 
       router.push('/dashboard');
       router.refresh();
     } catch {
-      setError('Không thể kết nối đến máy chủ. Vui lòng thử lại.');
+      showToast('Không thể kết nối đến máy chủ. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }
   }
 
   const inputClass =
-    'w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100';
+    'w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#315b91] focus:ring-4 focus:ring-blue-50';
 
   const labelClass =
-    'mb-2 block text-sm font-semibold text-slate-700';
+    'mb-1.5 block text-sm font-medium text-slate-700';
 
   function EyeIcon({ visible }: { visible: boolean }) {
     return visible ? (
@@ -124,24 +162,70 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f4f6fb] md:p-6 lg:p-10">
-      <div className="mx-auto flex min-h-screen max-w-7xl overflow-hidden bg-white shadow-xl shadow-slate-200/60 md:min-h-[680px] md:rounded-3xl lg:min-h-[760px]">
+    <main className="flex min-h-screen items-center justify-center bg-[#f5f6f8] px-4 py-6 sm:px-6">
+
+      {/* TOAST */}
+      {toast && (
+        <div className="fixed right-5 top-5 z-[100] animate-in slide-in-from-top-2 duration-300">
+          <div
+            role="alert"
+            className="flex min-w-[280px] max-w-sm items-center gap-3 rounded-xl border border-red-200 bg-white px-4 py-3 shadow-lg"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className="h-5 w-5"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path
+                  d="M12 8v4m0 4h.01"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
+
+            <p className="text-sm font-medium text-slate-700">
+              {toast}
+            </p>
+
+            <button
+              type="button"
+              onClick={() => {
+                setToast('');
+                if (toastTimer.current) {
+                  clearTimeout(toastTimer.current);
+                  toastTimer.current = null;
+                }
+              }}
+              className="ml-auto text-slate-400 transition hover:text-slate-700"
+              aria-label="Đóng thông báo"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:min-h-[620px] lg:grid-cols-2">
 
         {/* LEFT PANEL */}
-        <section className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-gradient-to-br from-[#101a3c] via-[#172554] to-[#312e81] p-10 text-white lg:flex xl:p-14">
-          <div className="pointer-events-none absolute -left-32 top-32 h-80 w-80 rounded-full bg-blue-500/20 blur-3xl" />
-          <div className="pointer-events-none absolute -right-20 bottom-10 h-80 w-80 rounded-full bg-violet-500/25 blur-3xl" />
+        <section className="relative hidden flex-col justify-between overflow-hidden bg-[#172b4d] p-12 text-white lg:flex">
 
-          <div className="absolute inset-0 opacity-[0.12] [background-image:linear-gradient(rgba(255,255,255,0.25)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.25)_1px,transparent_1px)] [background-size:42px_42px]" />
+          <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full border border-white/10" />
+          <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10" />
+          <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full border border-white/10" />
 
           <div className="relative z-10 flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-white/10">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
-                className="h-6 w-6"
+                className="h-5 w-5"
               >
                 <path
                   d="M8 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M16 3h5v5M21 3l-9 9"
@@ -150,129 +234,99 @@ export default function RegisterPage() {
                 />
               </svg>
             </div>
-            <span className="text-xl font-bold tracking-wide">
+            <span className="text-lg font-semibold tracking-wide">
               DevSpace
             </span>
           </div>
 
-          <div className="relative z-10 my-10">
-            <div className="relative mx-auto flex aspect-square w-full max-w-[390px] items-center justify-center">
-              <div className="absolute h-[88%] w-[88%] rounded-full border border-white/10" />
-              <div className="absolute h-[68%] w-[68%] rounded-full border border-dashed border-indigo-200/25" />
-              <div className="absolute h-[48%] w-[48%] rounded-full border border-white/10" />
+          {/* Illustration */}
+          <div className="relative z-10 my-8">
+            <div className="mx-auto flex aspect-square w-full max-w-[320px] items-center justify-center">
+              <div className="relative flex h-60 w-60 items-center justify-center rounded-full border border-white/10">
+                <div className="absolute h-44 w-44 rounded-full border border-dashed border-white/15" />
+                <div className="absolute h-32 w-32 rounded-full border border-white/10" />
 
-              <div className="relative z-10 w-[82%] -rotate-3 rounded-3xl border border-white/20 bg-white/[0.09] p-6 shadow-2xl backdrop-blur-xl transition-transform duration-500 hover:rotate-0">
-                <div className="mb-6 flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-300" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                  <span className="ml-auto text-xs text-indigo-100/70">
-                    create-account.ts
-                  </span>
+                <div className="relative z-10 flex h-24 w-24 items-center justify-center rounded-2xl border border-white/20 bg-white/10">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    className="h-12 w-12"
+                  >
+                    <path
+                      d="M12 3 4.5 7v5c0 4.5 3.2 7.7 7.5 9 4.3-1.3 7.5-4.5 7.5-9V7L12 3Z"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="m9 12 2 2 4-4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
                 </div>
 
-                <div className="space-y-4 font-mono text-sm">
-                  <p className="text-pink-300">
-                    const <span className="text-sky-200">account</span> = {'{'}
-                  </p>
-                  <p className="pl-5 text-sky-200">
-                    email: <span className="text-emerald-300">'you@email.com'</span>,
-                  </p>
-                  <p className="pl-5 text-sky-200">
-                    secure: <span className="text-emerald-300">true</span>,
-                  </p>
-                  <p className="pl-5 text-sky-200">
-                    role: <span className="text-emerald-300">'developer'</span>
-                  </p>
-                  <p className="text-pink-300">{'}'};</p>
-
-                  <div className="mt-5 rounded-xl border border-emerald-300/20 bg-emerald-300/10 px-3 py-3">
-                    <div className="flex items-center gap-2 text-xs text-emerald-200">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        className="h-4 w-4"
-                      >
-                        <path
-                          d="m5 12 4 4L19 6"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                      Your journey starts here.
-                    </div>
-                  </div>
+                <div className="absolute right-2 top-10 flex h-12 w-12 items-center justify-center rounded-xl border border-white/15 bg-white/10">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    className="h-6 w-6"
+                  >
+                    <path
+                      d="m8 8-4 4 4 4m8-8 4 4-4 4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
                 </div>
-              </div>
 
-              <div className="absolute right-0 top-[16%] flex h-14 w-14 rotate-12 items-center justify-center rounded-2xl border border-white/20 bg-sky-400/20 shadow-xl backdrop-blur-lg">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="h-7 w-7 text-sky-200"
-                >
-                  <path
-                    d="m8 8-4 4 4 4m8-8 4 4-4 4m-3-11-2 14"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-
-              <div className="absolute bottom-[15%] left-0 flex h-14 w-14 -rotate-12 items-center justify-center rounded-2xl border border-white/20 bg-violet-400/20 shadow-xl backdrop-blur-lg">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="h-7 w-7 text-violet-200"
-                >
-                  <path
-                    d="M12 3 4.5 7v5c0 4.5 3.2 7.7 7.5 9 4.3-1.3 7.5-4.5 7.5-9V7L12 3Z"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="m9 12 2 2 4-4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <div className="absolute bottom-8 left-0 flex h-12 w-12 items-center justify-center rounded-xl border border-white/15 bg-white/10">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    className="h-6 w-6"
+                  >
+                    <rect x="4" y="4" width="16" height="16" rx="3" />
+                    <path d="M8 9h8M8 13h5" strokeLinecap="round" />
+                  </svg>
+                </div>
               </div>
             </div>
 
-            <div className="mx-auto mt-3 max-w-md text-center">
-              <h1 className="text-3xl font-bold leading-tight xl:text-4xl">
-                Start your journey.
+            <div className="mx-auto max-w-md text-center">
+              <h1 className="text-3xl font-semibold leading-tight">
+                Bắt đầu hành trình
                 <br />
-                Create your future.
+                cùng DevSpace.
               </h1>
-              <p className="mx-auto mt-4 max-w-sm text-sm leading-7 text-indigo-100/75">
-                Tạo tài khoản để bắt đầu hành trình và khám phá không gian
-                làm việc của bạn.
+              <p className="mx-auto mt-4 max-w-sm text-sm leading-7 text-slate-300">
+                Tạo tài khoản để quản lý thông tin và sử dụng
+                các tính năng của hệ thống một cách thuận tiện.
               </p>
             </div>
           </div>
 
-          <div className="relative z-10 flex items-center justify-between gap-4 border-t border-white/10 pt-5 text-xs text-indigo-100/60">
-            <span>© {new Date().getFullYear()} DevSpace</span>
-            <span>Built for your next big idea.</span>
+          <div className="relative z-10 border-t border-white/10 pt-5 text-xs text-slate-400">
+            © 2026 DevSpace. All rights reserved.
           </div>
         </section>
 
         {/* RIGHT PANEL */}
-        <section className="flex w-full flex-col justify-center px-6 py-10 sm:px-12 md:px-16 lg:w-1/2 lg:px-12 xl:px-20">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-200">
+        <section className="flex flex-col justify-center px-5 py-7 sm:px-10 lg:px-10 xl:px-14">
+
+          {/* Mobile brand */}
+          <div className="mb-6 flex items-center gap-3 lg:hidden">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#172b4d] text-white">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
-                className="h-6 w-6"
+                className="h-5 w-5"
               >
                 <path
                   d="M8 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M16 3h5v5M21 3l-9 9"
@@ -281,25 +335,30 @@ export default function RegisterPage() {
                 />
               </svg>
             </div>
-            <span className="text-xl font-bold text-slate-900">
+            <span className="text-lg font-semibold text-slate-900">
               DevSpace
             </span>
           </div>
 
           <div className="mx-auto w-full max-w-md">
-            <div className="mb-7">
-              <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-indigo-600">
-                Get started
+
+            {/* Heading */}
+            <div className="mb-5">
+              <p className="mb-2 text-xs font-medium tracking-wide text-[#315b91]">
+                TẠO TÀI KHOẢN MỚI
               </p>
-              <h2 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-                Tạo tài khoản
+
+              <h2 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+                Đăng ký
               </h2>
-              <p className="mt-3 text-sm leading-6 text-slate-500">
-                Điền thông tin bên dưới để tạo tài khoản mới.
+
+              <p className="mt-2 text-sm text-slate-500">
+                Vui lòng điền thông tin bên dưới để tạo tài khoản.
               </p>
             </div>
 
-            <form onSubmit={onSubmit} className="space-y-5" noValidate>
+            <form onSubmit={onSubmit} className="space-y-3.5" noValidate>
+
               {/* EMAIL */}
               <div>
                 <label htmlFor="email" className={labelClass}>
@@ -310,63 +369,31 @@ export default function RegisterPage() {
                   name="email"
                   type="email"
                   autoComplete="email"
-                  placeholder="you@example.com"
+                  placeholder="Nhập địa chỉ email"
                   value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (emailError) setEmailError('');
-                  }}
-                  aria-invalid={Boolean(emailError)}
-                  aria-describedby={emailError ? 'email-error' : undefined}
-                  className={`${inputClass} ${
-                    emailError
-                      ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
-                      : ''
-                  }`}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={inputClass}
                 />
-                {emailError && (
-                  <p id="email-error" role="alert" className="mt-2 text-xs text-red-600">
-                    {emailError}
-                  </p>
-                )}
               </div>
 
               {/* ROLE */}
               <div>
                 <label htmlFor="role" className={labelClass}>
-                  Bạn đăng ký với vai trò
+                  Vai trò tài khoản
                 </label>
-                <div className="relative">
-                  <select
-                    id="role"
-                    name="role"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                    className={`${inputClass} cursor-pointer appearance-none pr-10`}
-                  >
-                    {ROLES.map((r) => (
-                      <option key={r.value} value={r.value}>
-                        {r.label}
-                      </option>
-                    ))}
-                  </select>
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                  >
-                    <path
-                      d="m7 10 5 5 5-5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </div>
-                <p className="mt-2 text-xs leading-5 text-slate-400">
-                  Chọn vai trò phù hợp với tài khoản của bạn.
-                </p>
+                <select
+                  id="role"
+                  name="role"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  className={`${inputClass} cursor-pointer`}
+                >
+                  {ROLES.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* PASSWORD */}
@@ -374,54 +401,57 @@ export default function RegisterPage() {
                 <label htmlFor="password" className={labelClass}>
                   Mật khẩu
                 </label>
+
                 <div className="relative">
                   <input
                     id="password"
                     name="password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
-                    placeholder="Tạo mật khẩu của bạn"
+                    placeholder="Tạo mật khẩu"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className={`${inputClass} pr-12`}
                   />
+
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                     aria-pressed={showPassword}
-                    className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                    className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
                   >
                     <EyeIcon visible={showPassword} />
                   </button>
                 </div>
 
                 {/* PASSWORD RULES */}
-                <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5">
-                  <p className="mb-2.5 text-xs font-semibold text-slate-600">
-                    Mật khẩu cần đáp ứng:
+                <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <p className="mb-2 text-xs font-medium text-slate-600">
+                    Yêu cầu mật khẩu
                   </p>
-                  <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+
+                  <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5">
                     {passwordRules.map((rule) => {
                       const passed = rule.test(password);
 
                       return (
                         <li
                           key={rule.label}
-                          className={`flex items-start gap-2 text-xs leading-5 transition-colors ${
-                            passed ? 'text-emerald-600' : 'text-slate-400'
+                          className={`flex items-start gap-1.5 text-xs leading-4 ${
+                            passed ? 'text-emerald-700' : 'text-slate-500'
                           }`}
                         >
                           <span
-                            className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] ${
+                            className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[9px] ${
                               passed
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : 'bg-slate-200 text-slate-500'
+                                ? 'bg-emerald-100'
+                                : 'bg-slate-200'
                             }`}
                           >
                             {passed ? '✓' : '○'}
                           </span>
-                          <span>{rule.label}</span>
+                          {rule.label}
                         </li>
                       );
                     })}
@@ -434,137 +464,64 @@ export default function RegisterPage() {
                 <label htmlFor="confirm" className={labelClass}>
                   Nhập lại mật khẩu
                 </label>
+
                 <div className="relative">
                   <input
                     id="confirm"
                     name="confirm"
                     type={showConfirm ? 'text' : 'password'}
                     autoComplete="new-password"
-                    placeholder="Nhập lại mật khẩu của bạn"
+                    placeholder="Nhập lại mật khẩu"
                     value={confirm}
-                    onChange={(e) => {
-                      setConfirm(e.target.value);
-                      if (confirmError) setConfirmError('');
-                    }}
-                    aria-invalid={Boolean(confirmError)}
-                    aria-describedby={confirmError ? 'confirm-error' : undefined}
-                    className={`${inputClass} pr-12 ${
-                      confirmError
-                        ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
-                        : ''
-                    }`}
+                    onChange={(e) => setConfirm(e.target.value)}
+                    className={`${inputClass} pr-12`}
                   />
+
                   <button
                     type="button"
                     onClick={() => setShowConfirm((prev) => !prev)}
-                    aria-label={showConfirm ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
+                    aria-label={
+                      showConfirm
+                        ? 'Ẩn mật khẩu xác nhận'
+                        : 'Hiện mật khẩu xác nhận'
+                    }
                     aria-pressed={showConfirm}
-                    className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                    className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
                   >
                     <EyeIcon visible={showConfirm} />
                   </button>
                 </div>
 
-                {confirmError && (
-                  <p id="confirm-error" role="alert" className="mt-2 text-xs text-red-600">
-                    {confirmError}
-                  </p>
-                )}
-
-                {confirm && !confirmError && (
-                  <p className={`mt-2 text-xs ${
-                    confirm === password ? 'text-emerald-600' : 'text-amber-600'
-                  }`}>
-                    {confirm === password
-                      ? '✓ Mật khẩu khớp.'
-                      : 'Mật khẩu nhập lại chưa khớp.'}
+                {confirm && confirm === password && (
+                  <p className="mt-1.5 text-xs text-emerald-700">
+                    ✓ Mật khẩu khớp.
                   </p>
                 )}
               </div>
-
-              {/* ERROR */}
-              {error && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    className="mt-0.5 h-4 w-4 shrink-0"
-                  >
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 8v5m0 3h.01" strokeLinecap="round" />
-                  </svg>
-                  <span>{error}</span>
-                </div>
-              )}
 
               {/* SUBMIT */}
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-200/70 transition-all duration-200 hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+                className="flex w-full items-center justify-center rounded-lg bg-[#172b4d] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#243f69] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
               >
-                {loading ? (
-                  <>
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      className="h-5 w-5 animate-spin"
-                    >
-                      <circle
-                        cx="12"
-                        cy="12"
-                        r="9"
-                        stroke="currentColor"
-                        strokeWidth="3"
-                        className="opacity-25"
-                      />
-                      <path
-                        d="M21 12a9 9 0 0 0-9-9"
-                        stroke="currentColor"
-                        strokeWidth="3"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    Đang tạo tài khoản...
-                  </>
-                ) : (
-                  <>
-                    Tạo tài khoản
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      className="h-4 w-4"
-                    >
-                      <path
-                        d="M5 12h14m-6-6 6 6-6 6"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </>
-                )}
+                {loading ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
               </button>
             </form>
 
-            {/* LOGIN LINK */}
-            <div className="mt-7 text-center text-sm text-slate-500">
+            {/* LOGIN */}
+            <div className="mt-5 text-center text-sm text-slate-500">
               Đã có tài khoản?{' '}
               <Link
                 href="/login"
-                className="cursor-pointer font-semibold text-indigo-600 transition-colors hover:text-indigo-800 hover:underline"
+                className="font-semibold text-[#315b91] hover:underline"
               >
                 Đăng nhập
               </Link>
             </div>
 
-            <div className="mt-8 flex items-center justify-center gap-2 text-xs text-slate-400">
+            {/* FOOTER */}
+            <div className="mt-6 flex items-center justify-center gap-2 border-t border-slate-100 pt-4 text-xs text-slate-400">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -582,8 +539,9 @@ export default function RegisterPage() {
                   strokeLinejoin="round"
                 />
               </svg>
-              Thông tin của bạn luôn được bảo vệ
+              Thông tin của bạn được bảo vệ an toàn
             </div>
+
           </div>
         </section>
       </div>
