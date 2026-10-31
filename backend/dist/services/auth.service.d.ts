@@ -1,8 +1,8 @@
 import { JwtService } from '@nestjs/jwt';
-import { LoginDto } from '../dto/login.dto';
+import { LoginDto } from '../dto/auth/login.dto';
 import { UserService } from './user.service';
 import { Role } from '../common/enums/role.enum';
-import { RegisterDto } from '../dto/register.dto';
+import { RegisterDto } from '../dto/auth/register.dto';
 export declare class AuthService {
     private readonly users;
     private readonly jwt;

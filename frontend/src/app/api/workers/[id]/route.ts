@@ -1,17 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requestApi } from '@/lib/api';
 
-type Context = {
+type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
 export async function GET(
   _req: NextRequest,
-  { params }: Context,
+  context: RouteContext,
 ) {
-  const { id } = await params;
+  const { id } = await context.params;
 
-  const result = await requestApi(`/tasks/${encodeURIComponent(id)}`);
+  const result = await requestApi(`/workers/${encodeURIComponent(id)}`);
 
   return NextResponse.json(result.data, {
     status: result.status,
@@ -20,9 +20,9 @@ export async function GET(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: Context,
+  context: RouteContext,
 ) {
-  const { id } = await params;
+  const { id } = await context.params;
   const body = await req.json().catch(() => null);
 
   if (!body) {
@@ -32,7 +32,7 @@ export async function PATCH(
     );
   }
 
-  const result = await requestApi(`/tasks/${encodeURIComponent(id)}`, {
+  const result = await requestApi(`/workers/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body,
   });
@@ -44,11 +44,11 @@ export async function PATCH(
 
 export async function DELETE(
   _req: NextRequest,
-  { params }: Context,
+  context: RouteContext,
 ) {
-  const { id } = await params;
+  const { id } = await context.params;
 
-  const result = await requestApi(`/tasks/${encodeURIComponent(id)}`, {
+  const result = await requestApi(`/workers/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
 

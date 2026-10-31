@@ -13,6 +13,10 @@ const typeorm_1 = require("@nestjs/typeorm");
 const database_config_1 = require("./config/database.config");
 const user_module_1 = require("./modules/user.module");
 const auth_module_1 = require("./modules/auth.module");
+const task_module_1 = require("./modules/task.module");
+const company_module_1 = require("./modules/company.module");
+const skill_module_1 = require("./modules/skill.module");
+const worker_module_1 = require("./modules/worker.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -26,6 +30,10 @@ exports.AppModule = AppModule = __decorate([
             }),
             user_module_1.UserModule,
             auth_module_1.AuthModule,
+            task_module_1.TaskModule,
+            company_module_1.CompanyModule,
+            skill_module_1.SkillModule,
+            worker_module_1.WorkerModule,
         ],
     })
 ], AppModule);

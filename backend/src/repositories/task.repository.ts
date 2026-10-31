@@ -1,71 +1,122 @@
-import { Injectable } from "@nestjs/common";
-import { Task } from "../entities/task.entity";
-import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm/repository/Repository";
-import { IsNull } from "typeorm";
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, IsNull, EntityManager } from 'typeorm';
+
+import { Task } from '../entities/task.entity';
 
 @Injectable()
 export class TaskRepository {
     constructor(
         @InjectRepository(Task)
-        private readonly taskRepository: Repository<Task>) { }
+        private readonly taskRepository: Repository<Task>,
+    ) { }
 
+    // Lấy danh sách công việc
     async findAll(): Promise<Task[]> {
         return this.taskRepository.find({
-            where: { deletedAt: IsNull() },
-            relations: { company: true, skill: true },
-            order: { id: 'DESC' },
+            where: {
+                deletedAt: IsNull(),
+            },
+            relations: {
+                company: true,
+                skill: true,
+                serviceType: true,
+                assignments: {
+                    worker: true,
+                },
+            },
+            order: {
+                id: 'DESC',
+            },
         });
     }
 
+    // Lấy chi tiết công việc
     async findById(id: string): Promise<Task | null> {
         return this.taskRepository.findOne({
-            where: { id, deletedAt: IsNull() },
-            relations: { company: true, skill: true },
+            where: {
+                id,
+                deletedAt: IsNull(),
+            },
+            relations: {
+                company: true,
+                skill: true,
+            },
         });
     }
 
+    // Tìm công việc theo mã
     async findByCode(code: string): Promise<Task | null> {
         return this.taskRepository.findOne({
-            where: { code, deletedAt: IsNull() },
-            relations: { company: true, skill: true },
+            where: {
+                code,
+                deletedAt: IsNull(),
+            },
+            relations: {
+                company: true,
+                skill: true,
+            },
         });
     }
 
-    async create(data: Partial<Task>): Promise<Task> {
-        const task = this.taskRepository.create(data);
-        return this.taskRepository.save(task);
+    // Tạo công việc
+    async create(
+        data: Partial<Task>,
+        manager?: EntityManager,
+    ): Promise<Task> {
+        const repository = manager
+            ? manager.getRepository(Task)
+            : this.taskRepository;
+
+        const task = repository.create(data);
+
+        return repository.save(task);
     }
 
-    async update(id: string, data: Partial<Task>): Promise<Task> {
-        const task = await this.findById(id);
+    // Cập nhật công việc
+    async update(
+        id: string,
+        data: Partial<Task>,
+        manager?: EntityManager,
+    ): Promise<Task | null> {
+        const repository = manager
+            ? manager.getRepository(Task)
+            : this.taskRepository;
+
+        const task = await repository.findOne({
+            where: {
+                id,
+                deletedAt: IsNull(),
+            },
+        });
 
         if (!task) {
-            throw new Error(`Task with id ${id} not found`);
+            return null;
         }
 
         Object.assign(task, data);
 
-        return this.taskRepository.save(task);
+        return repository.save(task);
     }
 
-    async softDelete(id: string): Promise<boolean> {
-        const task = await this.findById(id);
+    // Xóa công việc
+    async delete(id: string, manager: EntityManager): Promise<boolean> {
+        const taskRepository = manager.getRepository(Task);
 
-        if (!task) {
-            throw new Error(`Task with id ${id} not found`);
-        }
+        const result = await taskRepository.delete({ id });
 
-        task.deletedAt = new Date();
-        await this.taskRepository.save(task);
-
-        return true;
+        return (result.affected ?? 0) > 0;
     }
 
+    // Kiểm tra mã công việc đã tồn tại
     async existsByCode(code: string): Promise<boolean> {
         const count = await this.taskRepository.count({
-            where: { code, deletedAt: IsNull() },
+            where: {
+                code,
+                deletedAt: IsNull(),
+            },
         });
+
         return count > 0;
     }
 }

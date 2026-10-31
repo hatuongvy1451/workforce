@@ -1,6 +1,20 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, } from '@nestjs/common';
+import {
+    Body,
+    Controller,
+    Delete,
+    Get,
+    Param,
+    Patch,
+    Post,
+} from '@nestjs/common';
 
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, } from '@nestjs/swagger';
+import {
+    ApiTags,
+    ApiOperation,
+    ApiResponse,
+    ApiParam,
+    ApiBody,
+} from '@nestjs/swagger';
 
 import { TaskService } from '../services/task.service';
 import { Task } from '../entities/task.entity';
@@ -12,7 +26,7 @@ import { UpdateTaskDto } from '../dto/task/update-task.dto';
 export class TaskController {
     constructor(
         private readonly taskService: TaskService,
-    ) { }
+    ) {}
 
     // GET /tasks
     @Get()
@@ -50,50 +64,7 @@ export class TaskController {
     // POST /tasks
     @Post()
     @ApiOperation({ summary: 'Tạo công việc mới' })
-    @ApiBody({
-        schema: {
-            type: 'object',
-            properties: {
-                code: {
-                    type: 'string',
-                    example: 'TASK001',
-                },
-                companyId: {
-                    type: 'string',
-                    example: '1',
-                },
-                title: {
-                    type: 'string',
-                    example: 'Lắp đặt hệ thống điện',
-                },
-                description: {
-                    type: 'string',
-                    example: 'Lắp đặt hệ thống điện công trình',
-                },
-                skillId: {
-                    type: 'number',
-                    example: 1,
-                },
-                location: {
-                    type: 'string',
-                    example: 'TP. Hồ Chí Minh',
-                },
-                startDate: {
-                    type: 'string',
-                    example: '2026-11-01',
-                },
-                dueDate: {
-                    type: 'string',
-                    example: '2026-11-10',
-                },
-                priority: {
-                    type: 'string',
-                    example: 'HIGH',
-                },
-            },
-            required: ['code', 'companyId', 'title'],
-        },
-    })
+    @ApiBody({ type: CreateTaskDto })
     @ApiResponse({
         status: 201,
         description: 'Tạo công việc thành công',
@@ -101,6 +72,10 @@ export class TaskController {
     @ApiResponse({
         status: 400,
         description: 'Dữ liệu không hợp lệ',
+    })
+    @ApiResponse({
+        status: 404,
+        description: 'Không tìm thấy người phụ trách',
     })
     @ApiResponse({
         status: 409,
@@ -114,50 +89,26 @@ export class TaskController {
 
     // PATCH /tasks/:id
     @Patch(':id')
-    @ApiOperation({ summary: 'Cập nhật thông tin công việc' })
+    @ApiOperation({
+        summary: 'Cập nhật thông tin công việc và người phụ trách',
+    })
     @ApiParam({
         name: 'id',
         description: 'ID công việc cần cập nhật',
         example: '1',
     })
-    @ApiBody({
-        schema: {
-            type: 'object',
-            properties: {
-                title: {
-                    type: 'string',
-                    example: 'Lắp đặt hệ thống điện mới',
-                },
-                description: {
-                    type: 'string',
-                    example: 'Cập nhật mô tả công việc',
-                },
-                location: {
-                    type: 'string',
-                    example: 'Bình Tân, TP. Hồ Chí Minh',
-                },
-                priority: {
-                    type: 'string',
-                    example: 'HIGH',
-                },
-                startDate: {
-                    type: 'string',
-                    example: '2026-11-02',
-                },
-                dueDate: {
-                    type: 'string',
-                    example: '2026-11-12',
-                },
-            },
-        },
-    })
+    @ApiBody({ type: UpdateTaskDto })
     @ApiResponse({
         status: 200,
         description: 'Cập nhật công việc thành công',
     })
     @ApiResponse({
+        status: 400,
+        description: 'Dữ liệu không hợp lệ',
+    })
+    @ApiResponse({
         status: 404,
-        description: 'Không tìm thấy công việc',
+        description: 'Không tìm thấy công việc hoặc người phụ trách',
     })
     update(
         @Param('id') id: string,
@@ -168,7 +119,9 @@ export class TaskController {
 
     // DELETE /tasks/:id
     @Delete(':id')
-    @ApiOperation({ summary: 'Xóa công việc (xóa mềm)' })
+    @ApiOperation({
+        summary: 'Xóa công việc',
+    })
     @ApiParam({
         name: 'id',
         description: 'ID công việc cần xóa',

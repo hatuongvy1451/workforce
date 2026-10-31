@@ -1,6 +1,8 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, } from 'typeorm';
 import { Company } from './company.entity';
 import { Skill } from './skill.entity';
+import { TaskAssignment } from './task-assignment.entity';
+import { ServiceType } from './service-type.entity';
 
 @Entity('tasks')
 export class Task {
@@ -10,12 +12,18 @@ export class Task {
     @Column({ type: 'text', unique: true })
     code: string;
 
-    @Column({ name: 'company_id', type: 'bigint' })
-    companyId: string;
+    @Column({
+        name: 'company_id',
+        type: 'bigint',
+        nullable: true,
+    })
+    companyId: string | null;
 
-    @ManyToOne(() => Company, (company) => company.tasks)
+    @ManyToOne(() => Company, (company) => company.tasks, {
+        nullable: true,
+    })
     @JoinColumn({ name: 'company_id' })
-    company: Company;
+    company: Company | null;
 
     @Column({ type: 'text' })
     title: string;
@@ -53,4 +61,19 @@ export class Task {
         nullable: true,
     })
     deletedAt: Date | null;
+
+    @OneToMany(
+        () => TaskAssignment,
+        (assignment) => assignment.task,
+    )
+    assignments: TaskAssignment[];
+
+    @Column({ name: 'service_type_id', type: 'integer', nullable: true })
+    serviceTypeId: number | null;
+
+    @ManyToOne(() => ServiceType, (serviceType) => serviceType.tasks, {
+        nullable: true,
+    })
+    @JoinColumn({ name: 'service_type_id' })
+    serviceType: ServiceType | null;
 }

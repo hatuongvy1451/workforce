@@ -19,10 +19,10 @@ const controller_decorator_1 = require("@nestjs/common/decorators/core/controlle
 const public_decorator_1 = require("../common/decorators/public.decorator");
 const request_mapping_decorator_1 = require("@nestjs/common/decorators/http/request-mapping.decorator");
 const http_code_decorator_1 = require("@nestjs/common/decorators/http/http-code.decorator");
-const login_dto_1 = require("../dto/login.dto");
+const login_dto_1 = require("../dto/auth/login.dto");
 const common_1 = require("@nestjs/common");
 const current_user_decorator_1 = require("../common/decorators/current-user.decorator");
-const register_dto_1 = require("../dto/register.dto");
+const register_dto_1 = require("../dto/auth/register.dto");
 let AuthController = class AuthController {
     authService;
     constructor(authService) {
@@ -65,7 +65,7 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], AuthController.prototype, "me", null);
 exports.AuthController = AuthController = __decorate([
-    (0, swagger_1.ApiTags)('auth'),
+    (0, swagger_1.ApiTags)('Auth - Xác thực người dùng'),
     (0, controller_decorator_1.Controller)('auth'),
     __metadata("design:paramtypes", [auth_service_1.AuthService])
 ], AuthController);

@@ -1,6 +1,7 @@
-import { Column, Entity, PrimaryGeneratedColumn, OneToMany, } from 'typeorm';
+import { Column, Entity, PrimaryGeneratedColumn, OneToMany, ManyToMany, } from 'typeorm';
 
 import { Task } from '../entities/task.entity';
+import { Worker } from '../entities/worker.entity';
 
 @Entity('skills')
 export class Skill {
@@ -15,4 +16,7 @@ export class Skill {
 
     @OneToMany(() => Task, (task) => task.skill)
     tasks: Task[];
+
+    @ManyToMany(() => Worker, (worker) => worker.skills)
+    workers: Worker[];
 }

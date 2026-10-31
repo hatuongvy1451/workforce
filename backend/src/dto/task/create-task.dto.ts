@@ -20,13 +20,13 @@ export class CreateTaskDto {
     @MaxLength(50)
     code: string;
 
-    @ApiProperty({
+    @ApiPropertyOptional({
         example: '1',
         description: 'ID doanh nghiệp',
     })
+    @IsOptional()
     @IsString()
-    @IsNotEmpty({ message: 'Vui lòng chọn doanh nghiệp' })
-    companyId: string;
+    companyId?: string | null;
 
     @ApiProperty({
         example: 'Lắp đặt hệ thống điện',
@@ -80,4 +80,21 @@ export class CreateTaskDto {
     @IsOptional()
     @IsIn(['LOW', 'NORMAL', 'HIGH', 'URGENT'])
     priority?: string;
+
+    @ApiPropertyOptional({
+        example: '1',
+        description: 'ID người phụ trách (có thể bỏ trống khi chưa phân công)',
+    })
+    @IsOptional()
+    @IsString()
+    @IsNotEmpty({ message: 'ID người phụ trách không được để trống' })
+    workerId?: string;
+
+    @ApiPropertyOptional({
+        description: 'ID loại dịch vụ',
+        example: 1,
+    })
+    @IsOptional()
+    @IsInt()
+    serviceTypeId?: number;
 }

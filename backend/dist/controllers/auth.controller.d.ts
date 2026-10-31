@@ -1,7 +1,7 @@
 import { AuthService } from "../services/auth.service";
-import { LoginDto } from "../dto/login.dto";
+import { LoginDto } from "../dto/auth/login.dto";
 import { JwtPayload } from "../common/interfaces/jwt-payload.interface";
-import { RegisterDto } from "../dto/register.dto";
+import { RegisterDto } from "../dto/auth/register.dto";
 export declare class AuthController {
     private readonly authService;
     constructor(authService: AuthService);

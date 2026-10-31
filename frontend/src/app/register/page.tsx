@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -17,6 +16,7 @@ export default function RegisterPage() {
   const router = useRouter();
 
   const [toast, setToast] = useState('');
+  const [toastType, setToastType] = useState<'success' | 'error'>('error');
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [email, setEmail] = useState('');
@@ -32,8 +32,12 @@ export default function RegisterPage() {
     rule.test(password),
   );
 
-  function showToast(message: string) {
+  function showToast(
+    message: string,
+    type: 'success' | 'error' = 'error',
+  ) {
     setToast(message);
+    setToastType(type);
 
     if (toastTimer.current) {
       clearTimeout(toastTimer.current);
@@ -52,6 +56,7 @@ export default function RegisterPage() {
       }
     };
   }, []);
+
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -104,17 +109,24 @@ export default function RegisterPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        showToast(
-          data.message ?? 'Đăng ký thất bại. Vui lòng thử lại.',
-        );
+        const message = Array.isArray(data.message)
+          ? data.message.join(', ')
+          : data.message;
+
+        showToast(message || 'Đăng ký thất bại. Vui lòng thử lại.');
+        setLoading(false);
         return;
       }
 
-      router.push('/dashboard');
-      router.refresh();
+      showToast('Đăng ký thành công! Vui lòng đăng nhập.', 'success');
+
+      // Chờ hiển thị thông báo thành công rồi chuyển trang
+      setTimeout(() => {
+        router.push('/login');
+      }, 1500);
+
     } catch {
       showToast('Không thể kết nối đến máy chủ. Vui lòng thử lại.');
-    } finally {
       setLoading(false);
     }
   }
@@ -164,27 +176,24 @@ export default function RegisterPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#f5f6f8] px-4 py-6 sm:px-6">
 
+
       {/* TOAST */}
       {toast && (
         <div className="fixed right-5 top-5 z-[100] animate-in slide-in-from-top-2 duration-300">
           <div
             role="alert"
-            className="flex min-w-[280px] max-w-sm items-center gap-3 rounded-xl border border-red-200 bg-white px-4 py-3 shadow-lg"
+            className={`flex min-w-[280px] max-w-sm items-center gap-3 rounded-xl border bg-white px-4 py-3 shadow-lg ${toastType === 'success'
+              ? 'border-emerald-200'
+              : 'border-red-200'
+              }`}
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="h-5 w-5"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path
-                  d="M12 8v4m0 4h.01"
-                  strokeLinecap="round"
-                />
-              </svg>
+            <div
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${toastType === 'success'
+                ? 'bg-emerald-50 text-emerald-600'
+                : 'bg-red-50 text-red-600'
+                }`}
+            >
+              {toastType === 'success' ? '✓' : '✕'}
             </div>
 
             <p className="text-sm font-medium text-slate-700">
@@ -438,16 +447,14 @@ export default function RegisterPage() {
                       return (
                         <li
                           key={rule.label}
-                          className={`flex items-start gap-1.5 text-xs leading-4 ${
-                            passed ? 'text-emerald-700' : 'text-slate-500'
-                          }`}
+                          className={`flex items-start gap-1.5 text-xs leading-4 ${passed ? 'text-emerald-700' : 'text-slate-500'
+                            }`}
                         >
                           <span
-                            className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[9px] ${
-                              passed
-                                ? 'bg-emerald-100'
-                                : 'bg-slate-200'
-                            }`}
+                            className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[9px] ${passed
+                              ? 'bg-emerald-100'
+                              : 'bg-slate-200'
+                              }`}
                           >
                             {passed ? '✓' : '○'}
                           </span>

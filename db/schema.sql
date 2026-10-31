@@ -91,13 +91,26 @@ CREATE TABLE subscriptions (
 );
 
 -- =====================================================
--- 8. TASKS
+-- 8. SERVICE_TYPES
+-- =====================================================
+CREATE TABLE service_types (
+    id SERIAL PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT UNIQUE NOT NULL,
+    description TEXT,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- =====================================================
+-- 9. TASKS
 -- =====================================================
 CREATE TABLE tasks (
     id BIGSERIAL PRIMARY KEY,
     code TEXT UNIQUE NOT NULL,
-    company_id BIGINT NOT NULL REFERENCES companies(id),
+    company_id BIGINT REFERENCES companies(id),
     title TEXT NOT NULL,
+    service_type_id INTEGER REFERENCES service_types(id),
     description TEXT,
     skill_id INT REFERENCES skills(id),
     location TEXT,
@@ -109,7 +122,7 @@ CREATE TABLE tasks (
 );
 
 -- =====================================================
--- 9. TASK_ASSIGNMENTS
+-- 10. TASK_ASSIGNMENTS
 -- =====================================================
 CREATE TABLE task_assignments (
     id BIGSERIAL PRIMARY KEY,
@@ -126,7 +139,7 @@ ON task_assignments(task_id, worker_id)
 WHERE ended_at IS NULL;
 
 -- =====================================================
--- 10. TASK_FEEDBACK
+-- 11. TASK_FEEDBACK
 -- =====================================================
 CREATE TABLE task_feedback (
     id BIGSERIAL PRIMARY KEY,
@@ -147,7 +160,7 @@ ON task_feedback(assignment_id)
 WHERE status = 'OPEN';
 
 -- =====================================================
--- 11. TASK_HISTORY
+-- 12. TASK_HISTORY
 -- =====================================================
 CREATE TABLE task_history (
     id BIGSERIAL PRIMARY KEY,
@@ -157,13 +170,12 @@ CREATE TABLE task_history (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-
 -- =====================================================
 -- SAMPLE DATA
 -- =====================================================
 
 -- =====================================================
--- 12. USERS
+-- 13. USERS
 -- Password demo: cần thay bằng BCrypt hash hợp lệ
 -- =====================================================
 INSERT INTO users (id, email, password_hash, role, active)
@@ -175,7 +187,7 @@ VALUES
 (5, 'worker2@gmail.com', '$2b$10$kn1oNfW3RHtS2vVohxH/cO/DW1ytI1Dgj3PigDXOkaDdlRWtkp9bq', 'WORKER', TRUE);
 
 -- =====================================================
--- 13. SKILLS
+-- 14. SKILLS
 -- =====================================================
 INSERT INTO skills (id, code, name)
 VALUES
@@ -189,7 +201,7 @@ VALUES
 (8, 'LAPDAT', 'Lắp đặt thiết bị');
 
 -- =====================================================
--- 14. WORKERS
+-- 15. WORKERS
 -- =====================================================
 INSERT INTO workers
 (id, code, user_id, full_name, phone, area, status)
@@ -202,7 +214,7 @@ VALUES
 (6, 'W006', NULL, 'Đặng Minh Phúc', '0956789012', 'Tân Bình', 'ACTIVE');
 
 -- =====================================================
--- 15. WORKER_SKILLS
+-- 16. WORKER_SKILLS
 -- =====================================================
 INSERT INTO worker_skills (worker_id, skill_id)
 VALUES
@@ -214,7 +226,7 @@ VALUES
 (6, 1), (6, 5), (6, 7);
 
 -- =====================================================
--- 16. COMPANIES
+-- 17. COMPANIES
 -- =====================================================
 INSERT INTO companies
 (id, code, name, tax_code, contact_name, email, phone,
@@ -237,7 +249,7 @@ VALUES
  'thanhcong@gmail.com', '0907777888', 2, 'INACTIVE');
 
 -- =====================================================
--- 17. SERVICE_PLANS
+-- 18. SERVICE_PLANS
 -- =====================================================
 INSERT INTO service_plans (id, name, cycle, price)
 VALUES
@@ -247,7 +259,7 @@ VALUES
 (4, 'Gói Premium', 'MONTH', 3000000);
 
 -- =====================================================
--- 18. SUBSCRIPTIONS
+-- 19. SUBSCRIPTIONS
 -- =====================================================
 INSERT INTO subscriptions
 (id, company_id, plan_id, start_date, status)
@@ -258,54 +270,65 @@ VALUES
 (4, 4, 4, '2026-08-01', 'EXPIRED');
 
 -- =====================================================
--- 19. TASKS
+-- 20. SERVICE_TYPES
+-- =====================================================
+INSERT INTO service_types (id, code, name, description)
+VALUES
+(1, 'DIEN', 'Điện', 'Thi công và sửa chữa hệ thống điện'),
+(2, 'NUOC', 'Nước', 'Thi công và sửa chữa hệ thống nước'),
+(3, 'DIEN_LANH', 'Điện lạnh', 'Lắp đặt và bảo trì thiết bị điện lạnh'),
+(4, 'SUA_CHUA', 'Sửa chữa', 'Các công việc sửa chữa công trình'),
+(5, 'KHAC', 'Khác', 'Các dịch vụ khác');
+
+-- =====================================================
+-- 21. TASKS
 -- =====================================================
 INSERT INTO tasks
-(id, code, company_id, title, description, skill_id,
+(id, code, company_id, title, service_type_id, description, skill_id,
  location, start_date, due_date, priority, status)
 VALUES
-(1, 'T001', 1, 'Lắp đặt hệ thống điện',
+(1, 'T001', 1, 'Lắp đặt hệ thống điện', 1,
  'Thi công và kiểm tra hệ thống điện cho tầng 1.',
  1, 'Bình Tân, TP.HCM', '2026-10-28', '2026-11-02',
  'HIGH', 'ASSIGNED'),
 
-(2, 'T002', 1, 'Sơn tường văn phòng',
+(2, 'T002', 1, 'Sơn tường văn phòng', 4,
  'Sơn lại toàn bộ tường văn phòng tầng 2.',
  3, 'Bình Tân, TP.HCM', '2026-10-29', '2026-11-05',
  'NORMAL', 'ASSIGNED'),
 
-(3, 'T003', 2, 'Sửa chữa đường nước',
+(3, 'T003', 2, 'Sửa chữa đường nước', 2,
  'Kiểm tra và sửa chữa hệ thống cấp thoát nước.',
  2, 'Tân Phú, TP.HCM', '2026-10-30', '2026-11-03',
  'URGENT', 'UNASSIGNED'),
 
-(4, 'T004', 2, 'Lắp đặt nội thất',
+(4, 'T004', 2, 'Lắp đặt nội thất', 4,
  'Lắp đặt bàn ghế và tủ văn phòng.',
  4, 'Quận 7, TP.HCM', '2026-11-01', '2026-11-10',
  'LOW', 'UNASSIGNED'),
 
-(5, 'T005', 3, 'Thi công hệ thống chiếu sáng',
+(5, 'T005', 3, 'Thi công hệ thống chiếu sáng', 1,
  'Lắp đặt đèn và hệ thống chiếu sáng văn phòng.',
  1, 'Quận 5, TP.HCM', '2026-11-02', '2026-11-06',
  'HIGH', 'UNASSIGNED'),
 
-(6, 'T006', 3, 'Vệ sinh công trình',
+(6, 'T006', 3, 'Vệ sinh công trình', 5,
  'Vệ sinh tổng thể sau khi hoàn thiện công trình.',
  6, 'Quận 3, TP.HCM', '2026-11-03', '2026-11-05',
  'NORMAL', 'UNASSIGNED'),
 
-(7, 'T007', 1, 'Hàn khung sắt',
+(7, 'T007', 1, 'Hàn khung sắt', 4,
  'Gia công và hàn khung sắt cửa.',
  5, 'Bình Tân, TP.HCM', '2026-11-04', '2026-11-08',
  'HIGH', 'UNASSIGNED'),
 
-(8, 'T008', 2, 'Xây tường ngăn',
+(8, 'T008', 2, 'Xây tường ngăn', 4,
  'Xây tường ngăn khu vực văn phòng.',
  7, 'Tân Phú, TP.HCM', '2026-11-05', '2026-11-12',
  'NORMAL', 'UNASSIGNED');
 
 -- =====================================================
--- 20. TASK_ASSIGNMENTS
+-- 22. TASK_ASSIGNMENTS
 -- =====================================================
 INSERT INTO task_assignments
 (id, task_id, worker_id, assigned_by, assigned_at, ended_at, end_reason)
@@ -322,7 +345,7 @@ VALUES
 (5, 5, 6, 1, '2026-10-29 08:00:00', NULL, NULL);
 
 -- =====================================================
--- 21. TASK_FEEDBACK
+-- 23. TASK_FEEDBACK
 -- =====================================================
 INSERT INTO task_feedback
 (id, task_id, assignment_id, reason, content, status,
@@ -341,7 +364,7 @@ VALUES
  '2026-10-29 10:00:00', 1, '2026-10-29 15:00:00');
 
 -- =====================================================
--- 22. TASK_HISTORY
+-- 24. TASK_HISTORY
 -- =====================================================
 INSERT INTO task_history
 (id, task_id, actor_user_id, action, created_at)
@@ -360,7 +383,7 @@ VALUES
 (12, 5, 1, 'ASSIGN_WORKER: W006', '2026-10-29 08:00:00');
 
 -- =====================================================
--- 23. RESET AUTO INCREMENT SEQUENCES
+-- 25. RESET AUTO INCREMENT SEQUENCES
 -- =====================================================
 SELECT setval(pg_get_serial_sequence('users', 'id'), (SELECT MAX(id) FROM users));
 SELECT setval(pg_get_serial_sequence('skills', 'id'), (SELECT MAX(id) FROM skills));
@@ -368,6 +391,7 @@ SELECT setval(pg_get_serial_sequence('workers', 'id'), (SELECT MAX(id) FROM work
 SELECT setval(pg_get_serial_sequence('companies', 'id'), (SELECT MAX(id) FROM companies));
 SELECT setval(pg_get_serial_sequence('service_plans', 'id'), (SELECT MAX(id) FROM service_plans));
 SELECT setval(pg_get_serial_sequence('subscriptions', 'id'), (SELECT MAX(id) FROM subscriptions));
+SELECT setval(pg_get_serial_sequence('service_types', 'id'), (SELECT MAX(id) FROM service_types));
 SELECT setval(pg_get_serial_sequence('tasks', 'id'), (SELECT MAX(id) FROM tasks));
 SELECT setval(pg_get_serial_sequence('task_assignments', 'id'), (SELECT MAX(id) FROM task_assignments));
 SELECT setval(pg_get_serial_sequence('task_feedback', 'id'), (SELECT MAX(id) FROM task_feedback));

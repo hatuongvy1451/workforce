@@ -7,6 +7,8 @@ import { AuthModule } from './modules/auth.module';
 import { TaskModule } from './modules/task.module';
 import { CompanyModule } from './modules/company.module';
 import { SkillModule } from './modules/skill.module';
+import { WorkerModule } from './modules/worker.module';
+import { ServiceTypeModule } from './modules/service-type.module';
 
 @Module({
   imports: [
@@ -20,6 +22,8 @@ import { SkillModule } from './modules/skill.module';
     TaskModule,
     CompanyModule,
     SkillModule,
+    WorkerModule,
+    ServiceTypeModule,
   ],
 })
 export class AppModule {}

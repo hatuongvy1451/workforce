@@ -12,23 +12,42 @@ const ROLE_LABELS: Record<string, string> = {
   ACCOUNTANT: 'Kế toán',
 };
 
+export const instant = false;
+
 export default async function DashboardPage() {
   const token = (await cookies()).get(TOKEN_COOKIE)?.value;
 
-  if (!token) redirect('/login');
+  if (!token) {
+    redirect('/login');
+  }
 
   let user: { email: string; role: string };
 
   try {
     const res = await fetch(`${API_URL}/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
       cache: 'no-store',
     });
 
-    if (!res.ok) redirect('/login');
+    if (!res.ok) {
+      redirect('/login');
+    }
 
     user = await res.json();
-  } catch {
+  } catch (error) {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'digest' in error &&
+      typeof error.digest === 'string' &&
+      error.digest.startsWith('NEXT_REDIRECT')
+    ) {
+      throw error;
+    }
+
+    console.error('Lỗi lấy thông tin user:', error);
     redirect('/login');
   }
 
