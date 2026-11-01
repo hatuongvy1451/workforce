@@ -1291,11 +1291,11 @@ export default function DashboardWorkspace({
                         {task.status === 'Đã từ chối' && (
                           <div className="mt-4 rounded-lg border border-red-100 bg-red-50 p-3">
                             <p className="text-xs font-semibold text-red-700">
-                              Lý do thợ từ chối
+                              Lý do người lao động từ chối
                             </p>
 
                             <p className="mt-1 text-sm text-red-600">
-                              {task.rejectionReason || 'Thợ chưa cung cấp lý do từ chối.'}
+                              {task.rejectionReason || 'Người lao động chưa cung cấp lý do từ chối.'}
                             </p>
                           </div>
                         )}
@@ -1783,7 +1783,7 @@ export default function DashboardWorkspace({
               <button
                 type="button"
                 onClick={closeTaskForm}
-                className="ml-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xl font-medium text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer transition-colors"
+                className="ml-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xl font-medium text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer transition-colors"
                 aria-label="Đóng form"
               >
                 &times;

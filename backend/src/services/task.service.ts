@@ -42,6 +42,11 @@ export class TaskService {
         return task;
     }
 
+    // Tìm công việc theo user đang đăng nhập (dựa trên workerId)
+    async findMyTasks(userId: string) {
+        return this.taskRepository.findMyTasks(userId);
+    }
+
     // Tạo công việc
     async create(data: CreateTaskDto): Promise<Task> {
         if (!data.code?.trim()) {
@@ -373,5 +378,24 @@ export class TaskService {
                 'Ngày kết thúc không được trước ngày bắt đầu',
             );
         }
+    }
+
+    // Cập nhật trạng thái công việc
+    async updateStatus(
+        id: string,
+        status: string,
+    ): Promise<Task> {
+        const updatedTask = await this.taskRepository.updateStatus(
+            id,
+            status,
+        );
+
+        if (!updatedTask) {
+            throw new NotFoundException(
+                `Không tìm thấy công việc với id ${id}`,
+            );
+        }
+
+        return updatedTask;
     }
 }

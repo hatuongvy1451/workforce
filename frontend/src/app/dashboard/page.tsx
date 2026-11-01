@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import LogoutButton from '@/components/logout-button';
 import DashboardWorkspace from '@/components/dashboard-workspace';
+import WorkerDashboardWorkspace from '@/components/worker-dashboard-workspace';
 import { API_URL } from '@/lib/api';
 import { TOKEN_COOKIE } from '@/lib/session';
 
@@ -21,7 +22,11 @@ export default async function DashboardPage() {
     redirect('/login');
   }
 
-  let user: { email: string; role: string };
+  let user: {
+    sub: string;
+    email: string;
+    role: string;
+  };
 
   try {
     const res = await fetch(`${API_URL}/auth/me`, {
@@ -51,6 +56,18 @@ export default async function DashboardPage() {
     redirect('/login');
   }
 
+  // Tài khoản WORKER sử dụng giao diện Thợ
+  if (user.role === 'WORKER') {
+    return (
+      <WorkerDashboardWorkspace
+        email={user.email}
+        userId={user.sub}
+        logoutButton={<LogoutButton />}
+      />
+    );
+  }
+
+  // Các vai trò còn lại sử dụng giao diện hiện tại
   return (
     <DashboardWorkspace
       email={user.email}

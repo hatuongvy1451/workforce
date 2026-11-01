@@ -7,10 +7,12 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { AuthController } from '../controllers/auth.controller';
 import { AuthService } from '../services/auth.service';
 import { UserModule } from './user.module';
+import { TaskModule } from './task.module';
 
 @Module({
   imports: [
     UserModule,
+    TaskModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -25,5 +27,6 @@ import { UserModule } from './user.module';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
+  exports: [JwtModule],
 })
-export class AuthModule {}
+export class AuthModule { }

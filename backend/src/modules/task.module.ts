@@ -11,6 +11,7 @@ import { User } from '../entities/user.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { TaskService } from '../services/task.service';
 import { TaskController } from '../controllers/task.controller';
+import { AuthModule } from './auth.module';
 
 @Module({
     imports: [
@@ -30,4 +31,4 @@ import { TaskController } from '../controllers/task.controller';
     ],
     exports: [TaskService],
 })
-export class TaskModule {}
+export class TaskModule { }

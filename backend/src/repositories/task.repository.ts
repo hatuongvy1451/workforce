@@ -59,6 +59,30 @@ export class TaskRepository {
         });
     }
 
+    // Tìm công việc theo ID của người lao động
+    async findMyTasks(userId: string): Promise<Task[]> {
+        return this.taskRepository
+            .createQueryBuilder('task')
+            .innerJoin(
+                'task_assignments',
+                'assignment',
+                'assignment.task_id = task.id',
+            )
+            .innerJoin(
+                'workers',
+                'worker',
+                'worker.id = assignment.worker_id',
+            )
+            .where('worker.user_id = :userId', { userId })
+            .andWhere('assignment.ended_at IS NULL')
+            .andWhere('task.deleted_at IS NULL')
+            .distinct(true)
+            .leftJoinAndSelect('task.serviceType', 'serviceType')
+            .leftJoinAndSelect('task.skill', 'skill')
+            .leftJoinAndSelect('task.company', 'company')
+            .getMany();
+    }
+
     // Tạo công việc
     async create(
         data: Partial<Task>,
@@ -118,5 +142,21 @@ export class TaskRepository {
         });
 
         return count > 0;
+    }
+
+    async updateStatus(id: string, status: string): Promise<Task | null> {
+        const task = await this.taskRepository.findOne({
+            where: {
+                id,
+                deletedAt: IsNull(),
+            },
+        });
+
+        if (!task) {
+            return null;
+        }
+
+        task.status = status;
+        return this.taskRepository.save(task);
     }
 }

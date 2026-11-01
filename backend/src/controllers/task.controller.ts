@@ -6,6 +6,7 @@ import {
     Param,
     Patch,
     Post,
+    Req,
 } from '@nestjs/common';
 
 import {
@@ -14,19 +15,23 @@ import {
     ApiResponse,
     ApiParam,
     ApiBody,
+    ApiOkResponse,
+    ApiBearerAuth,
 } from '@nestjs/swagger';
 
 import { TaskService } from '../services/task.service';
 import { Task } from '../entities/task.entity';
 import { CreateTaskDto } from '../dto/task/create-task.dto';
 import { UpdateTaskDto } from '../dto/task/update-task.dto';
+import { UpdateTaskStatusDto } from '../dto/task/update-task-status.dto';
 
 @ApiTags('Tasks - Quản lý công việc')
+@ApiBearerAuth()
 @Controller('tasks')
 export class TaskController {
     constructor(
         private readonly taskService: TaskService,
-    ) {}
+    ) { }
 
     // GET /tasks
     @Get()
@@ -37,6 +42,18 @@ export class TaskController {
     })
     findAll(): Promise<Task[]> {
         return this.taskService.findAll();
+    }
+
+    // GET /tasks/my-tasks
+    @Get('my-tasks')
+    @ApiOperation({
+        summary: 'Lấy công việc của người lao động đang đăng nhập',
+    })
+    @ApiOkResponse({
+        description: 'Lấy danh sách công việc của tài khoản hiện tại thành công.',
+    })
+    findMyTasks(@Req() req: any) {
+        return this.taskService.findMyTasks(req.user.sub);
     }
 
     // GET /tasks/:id
@@ -139,5 +156,35 @@ export class TaskController {
         @Param('id') id: string,
     ): Promise<{ message: string }> {
         return this.taskService.delete(id);
+    }
+
+    // PATCH /tasks/:id/status
+    @Patch(':id/status')
+    @ApiOperation({
+        summary: 'Cập nhật trạng thái công việc',
+    })
+    @ApiParam({
+        name: 'id',
+        description: 'ID công việc cần cập nhật',
+        example: '1',
+    })
+    @ApiBody({ type: UpdateTaskStatusDto })
+    @ApiResponse({
+        status: 200,
+        description: 'Cập nhật trạng thái công việc thành công',
+    })
+    @ApiResponse({
+        status: 400,
+        description: 'Dữ liệu không hợp lệ',
+    })
+    @ApiResponse({
+        status: 404,
+        description: 'Không tìm thấy công việc',
+    })
+    updateStatus(
+        @Param('id') id: string,
+        @Body() data: UpdateTaskStatusDto,
+    ): Promise<Task> {
+        return this.taskService.updateStatus(id, data.status);
     }
 }

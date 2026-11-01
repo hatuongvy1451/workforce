@@ -3,19 +3,21 @@ import {
   Controller,
   Delete,
   Get,
+  NotFoundException,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
-  UseGuards,
 } from '@nestjs/common';
 
 import {
   ApiBearerAuth,
+  ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiParam,
   ApiResponse,
   ApiTags,
+  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 
 import { WorkerService } from '../services/worker.service';
@@ -32,7 +34,7 @@ import { UpdateWorkerDto } from '../dto/worker/update-worker.dto';
 export class WorkerController {
   constructor(
     private readonly workerService: WorkerService,
-  ) {}
+  ) { }
 
   // Lấy danh sách người lao động
   @Get()
@@ -49,6 +51,38 @@ export class WorkerController {
   })
   findAll() {
     return this.workerService.findAll();
+  }
+
+  @Get('by-user/:userId')
+  @ApiOperation({
+    summary: 'Lấy thông tin người lao động theo userId',
+    description:
+      'Lấy thông tin worker, tài khoản liên kết và danh sách chuyên môn theo ID tài khoản.',
+  })
+  @ApiParam({
+    name: 'userId',
+    description: 'ID tài khoản người lao động',
+    example: '3',
+  })
+  @ApiOkResponse({
+    description: 'Lấy thông tin người lao động thành công.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Không tìm thấy người lao động tương ứng với userId.',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Chưa đăng nhập hoặc token không hợp lệ.',
+  })
+  async findByUserId(@Param('userId') userId: string) {
+    const worker = await this.workerService.findByUserId(userId);
+
+    if (!worker) {
+      throw new NotFoundException(
+        'Không tìm thấy người lao động tương ứng với userId',
+      );
+    }
+
+    return worker;
   }
 
   // Lấy chi tiết người lao động

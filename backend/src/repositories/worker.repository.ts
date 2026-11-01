@@ -8,7 +8,7 @@ export class WorkerRepository {
   constructor(
     @InjectRepository(Worker)
     private readonly repository: Repository<Worker>,
-  ) {}
+  ) { }
 
   // Lấy danh sách người lao động
   async findAll(): Promise<Worker[]> {
@@ -51,12 +51,16 @@ export class WorkerRepository {
     });
   }
 
-  // Tìm người lao động theo userId
+  // Tìm người lao động theo userId, kèm tài khoản và chuyên môn
   async findByUserId(userId: string): Promise<Worker | null> {
     return this.repository.findOne({
       where: {
         userId,
         deletedAt: IsNull(),
+      },
+      relations: {
+        user: true,
+        skills: true,
       },
     });
   }

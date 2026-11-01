@@ -14,7 +14,7 @@ import { UpdateWorkerDto } from '../dto/worker/update-worker.dto';
 export class WorkerService {
   constructor(
     private readonly workerRepository: WorkerRepository,
-  ) {}
+  ) { }
 
   // Lấy danh sách người lao động
   async findAll(): Promise<Worker[]> {
@@ -28,6 +28,19 @@ export class WorkerService {
     if (!worker) {
       throw new NotFoundException(
         `Không tìm thấy người lao động với ID ${id}`,
+      );
+    }
+
+    return worker;
+  }
+
+  // Tìm người lao động theo userId
+  async findByUserId(userId: string): Promise<Worker> {
+    const worker = await this.workerRepository.findByUserId(userId);
+
+    if (!worker) {
+      throw new NotFoundException(
+        `Không tìm thấy người lao động với userId ${userId}`,
       );
     }
 

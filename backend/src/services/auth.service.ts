@@ -8,6 +8,7 @@ import { Role } from '../common/enums/role.enum';
 import { RegisterDto } from '../dto/auth/register.dto';
 import { Skill } from '../entities/skill.entity';
 import { Worker } from '../entities/worker.entity';
+import { ChangePasswordDto } from '../dto/auth/change-password.dto';
 
 @Injectable()
 export class AuthService {

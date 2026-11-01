@@ -117,7 +117,8 @@ CREATE TABLE tasks (
     start_date DATE,
     due_date DATE,
     priority TEXT NOT NULL DEFAULT 'NORMAL',
-    status TEXT NOT NULL DEFAULT 'UNASSIGNED',
+    status TEXT NOT NULL DEFAULT 'UNASSIGNED'
+        CHECK (status IN ('UNASSIGNED','OPEN','ACCEPTED','REJECTED','CLOSED')),
     deleted_at TIMESTAMPTZ
 );
 
@@ -290,12 +291,12 @@ VALUES
 (1, 'T001', 1, 'Lắp đặt hệ thống điện', 1,
  'Thi công và kiểm tra hệ thống điện cho tầng 1.',
  1, 'Bình Tân, TP.HCM', '2026-10-28', '2026-11-02',
- 'HIGH', 'ASSIGNED'),
+ 'HIGH', 'OPEN'),
 
 (2, 'T002', 1, 'Sơn tường văn phòng', 4,
  'Sơn lại toàn bộ tường văn phòng tầng 2.',
  3, 'Bình Tân, TP.HCM', '2026-10-29', '2026-11-05',
- 'NORMAL', 'ASSIGNED'),
+ 'NORMAL', 'OPEN'),
 
 (3, 'T003', 2, 'Sửa chữa đường nước', 2,
  'Kiểm tra và sửa chữa hệ thống cấp thoát nước.',
