@@ -6,4 +6,6 @@ export declare class UserRepository {
     findByEmail(email: string): Promise<User | null>;
     findById(id: string): Promise<User | null>;
     save(data: Partial<User>): Promise<User>;
+    verifyPassword(user: User, currentPassword: string): Promise<boolean>;
+    updatePassword(userId: string, newPassword: string): Promise<void>;
 }

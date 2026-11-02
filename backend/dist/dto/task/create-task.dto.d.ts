@@ -1,6 +1,6 @@
 export declare class CreateTaskDto {
     code: string;
-    companyId: string;
+    companyId?: string | null;
     title: string;
     description?: string;
     skillId?: number;
@@ -8,4 +8,6 @@ export declare class CreateTaskDto {
     startDate?: string;
     dueDate?: string;
     priority?: string;
+    workerId?: string;
+    serviceTypeId?: number;
 }

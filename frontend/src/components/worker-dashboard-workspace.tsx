@@ -80,6 +80,13 @@ type ApiTask = {
             name: string;
         }[];
     } | null;
+    feedbacks?: {
+        id: string;
+        reason: string;
+        content?: string | null;
+        status: string;
+        createdAt?: string;
+    }[];
 };
 
 function mapTaskStatus(status: string): WorkerTaskStatus {
@@ -211,6 +218,7 @@ export default function WorkerDashboardWorkspace({
                     startDate: task.startDate ?? null,
                     dueDate: task.dueDate ?? '',
                     status: mapTaskStatus(task.status),
+                    feedbacks: task.feedbacks ?? [],
                 }));
 
                 setTasks(mappedTasks);
@@ -450,6 +458,7 @@ export default function WorkerDashboardWorkspace({
     async function updateTaskStatus(
         id: string,
         status: 'UNASSIGNED' | 'OPEN' | 'ACCEPTED' | 'REJECTED' | 'CLOSED',
+        reason?: string,
     ) {
         try {
             setUpdatingTaskId(id);
@@ -459,7 +468,7 @@ export default function WorkerDashboardWorkspace({
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ status }),
+                body: JSON.stringify({ status, ...(reason ? { reason } : {}), }),
             });
 
             const data = await res.json().catch(() => null);
@@ -473,7 +482,23 @@ export default function WorkerDashboardWorkspace({
             setTasks((prev) =>
                 prev.map((task) =>
                     task.id === id
-                        ? { ...task, status: mapTaskStatus(status) }
+                        ? {
+                            ...task,
+                            status: mapTaskStatus(status),
+                            feedbacks:
+                                status === 'REJECTED' && reason
+                                    ? [
+                                        ...(task.feedbacks ?? []),
+                                        {
+                                            id: `local-${id}`,
+                                            reason,
+                                            content: null,
+                                            status: 'OPEN',
+                                            createdAt: new Date().toISOString(),
+                                        },
+                                    ]
+                                    : task.feedbacks,
+                        }
                         : task,
                 ),
             );
@@ -510,7 +535,15 @@ export default function WorkerDashboardWorkspace({
     }
 
     async function rejectTask() {
-        if (!selectedTask || !rejectReason.trim()) {
+        if (!selectedTask) {
+            setToast({
+                message: 'Không tìm thấy công việc cần từ chối',
+                type: 'error',
+            });
+            return;
+        }
+
+        if (!rejectReason.trim()) {
             setToast({
                 message: 'Vui lòng nhập lý do từ chối',
                 type: 'error',
@@ -518,7 +551,11 @@ export default function WorkerDashboardWorkspace({
             return;
         }
 
-        const success = await updateTaskStatus(selectedTask.id, 'REJECTED');
+        const success = await updateTaskStatus(
+            selectedTask.id,
+            'REJECTED',
+            rejectReason.trim(),
+        );
 
         if (success) {
             setRejectReason('');
@@ -1090,11 +1127,13 @@ export default function WorkerDashboardWorkspace({
                                                         </p>
                                                     </div>
 
-                                                    <span
-                                                        className={`rounded-full px-3 py-1 text-xs font-medium ${statusClass(task.status)}`}
-                                                    >
-                                                        {task.status}
-                                                    </span>
+                                                    <div className="flex flex-col items-start gap-3">
+                                                        <span
+                                                            className={`rounded-full px-3 py-1 text-xs font-medium ${statusClass(task.status)}`}
+                                                        >
+                                                            {task.status}
+                                                        </span>
+                                                    </div>
                                                 </div>
 
                                                 <div className="mt-4 flex flex-wrap gap-2">
@@ -1337,12 +1376,47 @@ export default function WorkerDashboardWorkspace({
                                         </p>
                                     </div>
 
-                                    {/* Trạng thái */}
-                                    <div>
-                                        <p className="text-sm text-slate-500">Trạng thái</p>
-                                        <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-medium ${statusClass(selectedTask.status)}`}>
-                                            {selectedTask.status}
-                                        </span>
+                                    {/* Trạng thái và lý do từ chối */}
+                                    <div className="sm:col-span-2">
+                                        <p className="mb-2 text-sm text-slate-500">Trạng thái</p>
+
+                                        <div className="flex flex-wrap items-start gap-3">
+                                            {/* Badge trạng thái */}
+                                            <span
+                                                className={`inline-block rounded-full px-3 py-1 text-xs font-medium ${statusClass(selectedTask.status)}`}
+                                            >
+                                                {selectedTask.status}
+                                            </span>
+
+                                            {/* Lý do từ chối */}
+                                            {selectedTask.status === 'Đã từ chối' && (
+                                                <div className="min-w-0 flex-1 rounded-lg border border-red-200 bg-red-50 px-4 py-2">
+                                                    <p className="text-xs font-semibold text-red-700">
+                                                        Lý do từ chối công việc
+                                                    </p>
+
+                                                    {selectedTask.feedbacks?.length ? (
+                                                        selectedTask.feedbacks.map((feedback) => (
+                                                            <div key={feedback.id} className="mt-1">
+                                                                <p className="text-sm font-medium text-red-700">
+                                                                    {feedback.reason}
+                                                                </p>
+
+                                                                {feedback.content && (
+                                                                    <p className="mt-1 whitespace-pre-wrap text-sm text-red-600">
+                                                                        {feedback.content}
+                                                                    </p>
+                                                                )}
+                                                            </div>
+                                                        ))
+                                                    ) : (
+                                                        <p className="mt-1 text-sm text-red-600">
+                                                            Chưa có thông tin lý do từ chối.
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
 

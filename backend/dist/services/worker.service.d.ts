@@ -7,6 +7,7 @@ export declare class WorkerService {
     constructor(workerRepository: WorkerRepository);
     findAll(): Promise<Worker[]>;
     findById(id: string): Promise<Worker>;
+    findByUserId(userId: string): Promise<Worker>;
     create(data: CreateWorkerDto): Promise<Worker>;
     update(id: string, data: UpdateWorkerDto): Promise<Worker>;
     delete(id: string): Promise<{

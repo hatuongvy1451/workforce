@@ -39,6 +39,24 @@ let UserService = class UserService {
     verifyPassword(user, plain) {
         return (0, bcrypt_1.compare)(plain, user.passwordHash);
     }
+    async changePassword(userId, dto) {
+        const { currentPassword, newPassword } = dto;
+        const user = await this.userRepository.findById(userId);
+        if (!user) {
+            throw new common_1.UnauthorizedException('Người dùng không tồn tại');
+        }
+        const isValid = await this.userRepository.verifyPassword(user, currentPassword);
+        if (!isValid) {
+            throw new common_1.BadRequestException('Mật khẩu hiện tại không đúng');
+        }
+        if (currentPassword === newPassword) {
+            throw new common_1.BadRequestException('Mật khẩu mới phải khác mật khẩu hiện tại');
+        }
+        await this.userRepository.updatePassword(userId, newPassword);
+        return {
+            message: 'Đổi mật khẩu thành công',
+        };
+    }
     toPublic(user) {
         return {
             id: user.id,

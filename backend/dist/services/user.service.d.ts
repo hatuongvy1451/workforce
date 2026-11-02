@@ -1,6 +1,7 @@
 import { UserRepository } from "../repositories/user.repository";
 import { Role } from "../common/enums/role.enum";
 import { User } from "../entities/user.entity";
+import { ChangePasswordDto } from "../dto/auth/change-password.dto";
 export declare class UserService {
     private readonly userRepository;
     constructor(userRepository: UserRepository);
@@ -16,6 +17,9 @@ export declare class UserService {
         role: Role;
     }>;
     verifyPassword(user: User, plain: string): Promise<boolean>;
+    changePassword(userId: string, dto: ChangePasswordDto): Promise<{
+        message: string;
+    }>;
     private toPublic;
     private normalize;
 }

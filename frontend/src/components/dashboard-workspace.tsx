@@ -33,13 +33,23 @@ type ApiTask = {
   } | null;
 
   assignments?: {
+    workerId: string;
+    endedAt?: string | null;
     worker: {
       id: string;
       fullName: string;
     };
   }[];
 
-  rejectionReason?: string | null;
+  rejectionReason: string,
+
+  feedbacks?: {
+    id: string;
+    reason: string;
+    content?: string | null;
+    status: string;
+    createdAt?: string;
+  }[];
 };
 
 type Task = {
@@ -58,6 +68,13 @@ type Task = {
   priority: string;
   status: Status;
   rejectionReason: string;
+  feedbacks: {
+    id: string;
+    reason: string;
+    content?: string | null;
+    status: string;
+    createdAt?: string;
+  }[];
 };
 
 // === Worker ===
@@ -264,7 +281,8 @@ export default function DashboardWorkspace({
         setTasks(
           apiTasks.map((item) => {
             const assignment = item.assignments?.find(
-              (assignment) => assignment.worker,
+              (assignment) =>
+                assignment.endedAt == null && assignment.worker,
             );
 
             return {
@@ -291,7 +309,8 @@ export default function DashboardWorkspace({
                     : item.status === 'REJECTED'
                       ? 'Đã từ chối'
                       : 'Chờ xử lý',
-              rejectionReason: item.rejectionReason || '',
+              rejectionReason: item.feedbacks?.[0]?.reason || '',
+              feedbacks: item.feedbacks || [],
             };
           }),
         );
@@ -441,7 +460,8 @@ export default function DashboardWorkspace({
       setTasks(
         tasksData.map((item) => {
           const assignment = item.assignments?.find(
-            (assignment) => assignment.worker,
+            (assignment) =>
+              assignment.endedAt == null && assignment.worker,
           );
 
           return {
@@ -468,7 +488,8 @@ export default function DashboardWorkspace({
                   : item.status === 'REJECTED'
                     ? 'Đã từ chối'
                     : 'Chờ xử lý',
-            rejectionReason: item.rejectionReason || '',
+            rejectionReason: item.feedbacks?.[0]?.reason || '',
+            feedbacks: item.feedbacks || [],
           };
         }),
       );
@@ -1294,9 +1315,25 @@ export default function DashboardWorkspace({
                               Lý do người lao động từ chối
                             </p>
 
-                            <p className="mt-1 text-sm text-red-600">
-                              {task.rejectionReason || 'Người lao động chưa cung cấp lý do từ chối.'}
-                            </p>
+                            {task.feedbacks.length > 0 ? (
+                              task.feedbacks.map((feedback) => (
+                                <div key={feedback.id} className="mt-2">
+                                  <p className="text-sm font-medium text-red-700">
+                                    {feedback.reason}
+                                  </p>
+
+                                  {feedback.content && (
+                                    <p className="mt-1 text-sm text-red-600">
+                                      {feedback.content}
+                                    </p>
+                                  )}
+                                </div>
+                              ))
+                            ) : (
+                              <p className="mt-1 text-sm text-red-600">
+                                Người lao động chưa cung cấp lý do từ chối.
+                              </p>
+                            )}
                           </div>
                         )}
 
@@ -1449,6 +1486,7 @@ export default function DashboardWorkspace({
                   <thead className="bg-slate-50 text-xs text-slate-500">
                     <tr>
                       <th className="p-3">ID</th>
+                      <th className="p-3">Mã số</th>
                       <th className="p-3">Họ và tên</th>
                       <th className="p-3">Chuyên môn</th>
                       <th className="p-3">Số điện thoại</th>
@@ -1461,19 +1499,19 @@ export default function DashboardWorkspace({
                   <tbody>
                     {loadingWorkers ? (
                       <tr>
-                        <td colSpan={7} className="py-5 text-center text-sm text-slate-500">
+                        <td colSpan={8} className="py-5 text-center text-sm text-slate-500">
                           Đang tải danh sách người lao động...
                         </td>
                       </tr>
                     ) : workerError ? (
                       <tr>
-                        <td colSpan={7} className="py-5 text-center text-sm text-red-500">
+                        <td colSpan={8} className="py-5 text-center text-sm text-red-500">
                           {workerError}
                         </td>
                       </tr>
                     ) : filteredWorkers.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="p-5 text-center text-slate-400">
+                        <td colSpan={8} className="p-5 text-center text-slate-400">
                           Chưa có người lao động nào.
                         </td>
                       </tr>
@@ -1481,6 +1519,7 @@ export default function DashboardWorkspace({
                       filteredWorkers.map((worker) => (
                         <tr key={worker.id} className="border-b border-slate-100">
                           <td className="p-3 font-medium">{worker.id}</td>
+                          <td className="p-3">{worker.code}</td>
                           <td className="p-3">{worker.name}</td>
                           <td className="p-3">
                             {worker.skills.length > 0

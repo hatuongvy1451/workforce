@@ -9,6 +9,14 @@ export declare class AuthController {
         id: string;
         email: string;
         role: import("../common/enums/role.enum").Role;
+    } | {
+        message: string;
+        user: {
+            id: string;
+            email: string;
+            role: import("../common/enums/role.enum").Role;
+        };
+        worker: import("../entities/worker.entity").Worker;
     }>;
     login(dto: LoginDto): Promise<{
         accessToken: string;

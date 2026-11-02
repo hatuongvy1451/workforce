@@ -172,6 +172,22 @@ CREATE TABLE task_history (
 );
 
 -- =====================================================
+-- ALTER: NOTIFICATIONS
+-- =====================================================
+CREATE TABLE notifications (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    task_id BIGINT REFERENCES tasks(id),
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    type TEXT NOT NULL,
+    link TEXT,
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    sent_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- =====================================================
 -- SAMPLE DATA
 -- =====================================================
 
@@ -348,40 +364,10 @@ VALUES
 -- =====================================================
 -- 23. TASK_FEEDBACK
 -- =====================================================
-INSERT INTO task_feedback
-(id, task_id, assignment_id, reason, content, status,
- resolution_note, created_at, resolved_by, resolved_at)
-VALUES
-(1, 2, 2,
- 'Không đủ vật tư',
- 'Hiện tại chưa được cung cấp đủ sơn để thực hiện công việc.',
- 'OPEN', NULL,
- '2026-10-29 08:30:00', NULL, NULL),
-
-(2, 3, 3,
- 'Không thể tiếp tục công việc',
- 'Công nhân gặp vấn đề cá nhân nên không thể tiếp tục nhận việc.',
- 'ACCEPTED', 'Đã chấp nhận yêu cầu rút khỏi công việc.',
- '2026-10-29 10:00:00', 1, '2026-10-29 15:00:00');
 
 -- =====================================================
 -- 24. TASK_HISTORY
 -- =====================================================
-INSERT INTO task_history
-(id, task_id, actor_user_id, action, created_at)
-VALUES
-(1, 1, 1, 'CREATE_TASK', '2026-10-27 07:30:00'),
-(2, 1, 1, 'ASSIGN_WORKER: W001', '2026-10-27 08:00:00'),
-(3, 2, 1, 'CREATE_TASK', '2026-10-28 08:00:00'),
-(4, 2, 1, 'ASSIGN_WORKER: W002', '2026-10-28 09:00:00'),
-(5, 2, 5, 'SUBMIT_FEEDBACK: Không đủ vật tư', '2026-10-29 08:30:00'),
-(6, 3, 1, 'CREATE_TASK', '2026-10-28 09:30:00'),
-(7, 3, 3, 'SUBMIT_FEEDBACK: Không thể tiếp tục công việc', '2026-10-29 10:00:00'),
-(8, 3, 1, 'ACCEPT_FEEDBACK_AND_END_ASSIGNMENT', '2026-10-29 15:00:00'),
-(9, 4, 1, 'CREATE_TASK', '2026-10-28 10:30:00'),
-(10, 4, 1, 'ASSIGN_WORKER: W004', '2026-10-28 11:00:00'),
-(11, 5, 1, 'CREATE_TASK', '2026-10-29 07:30:00'),
-(12, 5, 1, 'ASSIGN_WORKER: W006', '2026-10-29 08:00:00');
 
 -- =====================================================
 -- 25. RESET AUTO INCREMENT SEQUENCES
@@ -397,6 +383,7 @@ SELECT setval(pg_get_serial_sequence('tasks', 'id'), (SELECT MAX(id) FROM tasks)
 SELECT setval(pg_get_serial_sequence('task_assignments', 'id'), (SELECT MAX(id) FROM task_assignments));
 SELECT setval(pg_get_serial_sequence('task_feedback', 'id'), (SELECT MAX(id) FROM task_feedback));
 SELECT setval(pg_get_serial_sequence('task_history', 'id'), (SELECT MAX(id) FROM task_history));
+SELECT setval(pg_get_serial_sequence('notifications', 'id'), (SELECT MAX(id) FROM notifications));
 
 COMMIT;
 

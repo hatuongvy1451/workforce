@@ -5,6 +5,7 @@ export declare class WorkerController {
     private readonly workerService;
     constructor(workerService: WorkerService);
     findAll(): Promise<import("../entities/worker.entity").Worker[]>;
+    findByUserId(userId: string): Promise<import("../entities/worker.entity").Worker>;
     findById(id: string): Promise<import("../entities/worker.entity").Worker>;
     create(data: CreateWorkerDto): Promise<import("../entities/worker.entity").Worker>;
     update(id: string, data: UpdateWorkerDto): Promise<import("../entities/worker.entity").Worker>;

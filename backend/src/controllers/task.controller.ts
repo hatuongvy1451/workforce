@@ -185,6 +185,6 @@ export class TaskController {
         @Param('id') id: string,
         @Body() data: UpdateTaskStatusDto,
     ): Promise<Task> {
-        return this.taskService.updateStatus(id, data.status);
+        return this.taskService.updateStatus(id, data.status, data.reason);
     }
 }

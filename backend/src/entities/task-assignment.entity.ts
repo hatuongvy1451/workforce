@@ -5,6 +5,7 @@ import {
   ManyToOne,
   JoinColumn,
   CreateDateColumn,
+  FindOperator,
 } from 'typeorm';
 
 import { Task } from '../entities/task.entity';
@@ -13,6 +14,9 @@ import { User } from '../entities/user.entity';
 
 @Entity('task_assignments')
 export class TaskAssignment {
+  findOne(arg0: { where: { taskId: string; endedAt: FindOperator<any>; }; relations: { worker: { user: boolean; }; }; }) {
+      throw new Error('Method not implemented.');
+  }
   @PrimaryGeneratedColumn({ type: 'bigint' })
   id: string;
 

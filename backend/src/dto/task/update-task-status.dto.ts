@@ -1,6 +1,15 @@
-import { IsIn } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class UpdateTaskStatusDto {
-    @IsIn(['OPEN', 'ACCEPTED', 'REJECTED', 'CLOSED'])
-    status: 'OPEN' | 'ACCEPTED' | 'REJECTED' | 'CLOSED';
+    @IsIn(['UNASSIGNED', 'OPEN', 'ACCEPTED', 'REJECTED', 'CLOSED'])
+    status: 'UNASSIGNED' | 'OPEN' | 'ACCEPTED' | 'REJECTED' | 'CLOSED';
+
+    @IsOptional()
+    @IsString()
+    @IsNotEmpty()
+    reason?: string;
+
+    // @IsOptional()
+    // @IsString()
+    // content?: string;
 }

@@ -26,6 +26,13 @@ let WorkerController = class WorkerController {
     findAll() {
         return this.workerService.findAll();
     }
+    async findByUserId(userId) {
+        const worker = await this.workerService.findByUserId(userId);
+        if (!worker) {
+            throw new common_1.NotFoundException('Không tìm thấy người lao động tương ứng với userId');
+        }
+        return worker;
+    }
     findById(id) {
         return this.workerService.findById(id);
     }
@@ -57,6 +64,31 @@ __decorate([
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
 ], WorkerController.prototype, "findAll", null);
+__decorate([
+    (0, common_1.Get)('by-user/:userId'),
+    (0, swagger_1.ApiOperation)({
+        summary: 'Lấy thông tin người lao động theo userId',
+        description: 'Lấy thông tin worker, tài khoản liên kết và danh sách chuyên môn theo ID tài khoản.',
+    }),
+    (0, swagger_1.ApiParam)({
+        name: 'userId',
+        description: 'ID tài khoản người lao động',
+        example: '3',
+    }),
+    (0, swagger_1.ApiOkResponse)({
+        description: 'Lấy thông tin người lao động thành công.',
+    }),
+    (0, swagger_1.ApiNotFoundResponse)({
+        description: 'Không tìm thấy người lao động tương ứng với userId.',
+    }),
+    (0, swagger_1.ApiUnauthorizedResponse)({
+        description: 'Chưa đăng nhập hoặc token không hợp lệ.',
+    }),
+    __param(0, (0, common_1.Param)('userId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], WorkerController.prototype, "findByUserId", null);
 __decorate([
     (0, common_1.Get)(':id'),
     (0, swagger_1.ApiOperation)({

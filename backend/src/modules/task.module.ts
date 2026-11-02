@@ -11,7 +11,8 @@ import { User } from '../entities/user.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { TaskService } from '../services/task.service';
 import { TaskController } from '../controllers/task.controller';
-import { AuthModule } from './auth.module';
+import { MailModule } from './mail.module';
+import { TaskAssignmentRepository } from '../repositories/task-assignment.repository';
 
 @Module({
     imports: [
@@ -23,9 +24,11 @@ import { AuthModule } from './auth.module';
             Worker,
             User,
         ]),
+        MailModule,
     ],
     controllers: [TaskController],
     providers: [
+        TaskAssignmentRepository,
         TaskRepository,
         TaskService,
     ],

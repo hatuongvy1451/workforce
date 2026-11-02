@@ -27,6 +27,13 @@ let WorkerService = class WorkerService {
         }
         return worker;
     }
+    async findByUserId(userId) {
+        const worker = await this.workerRepository.findByUserId(userId);
+        if (!worker) {
+            throw new common_1.NotFoundException(`Không tìm thấy người lao động với userId ${userId}`);
+        }
+        return worker;
+    }
     async create(data) {
         if (!data.code?.trim()) {
             throw new common_1.BadRequestException('Mã người lao động không được để trống');

@@ -61,6 +61,10 @@ let WorkerRepository = class WorkerRepository {
                 userId,
                 deletedAt: (0, typeorm_2.IsNull)(),
             },
+            relations: {
+                user: true,
+                skills: true,
+            },
         });
     }
     async create(data) {

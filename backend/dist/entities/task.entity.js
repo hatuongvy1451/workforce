@@ -13,6 +13,9 @@ exports.Task = void 0;
 const typeorm_1 = require("typeorm");
 const company_entity_1 = require("./company.entity");
 const skill_entity_1 = require("./skill.entity");
+const task_assignment_entity_1 = require("./task-assignment.entity");
+const service_type_entity_1 = require("./service-type.entity");
+const task_feedback_entity_1 = require("./task-feedback.entity");
 let Task = class Task {
     id;
     code;
@@ -28,6 +31,10 @@ let Task = class Task {
     priority;
     status;
     deletedAt;
+    assignments;
+    serviceTypeId;
+    serviceType;
+    feedbacks;
 };
 exports.Task = Task;
 __decorate([
@@ -39,13 +46,19 @@ __decorate([
     __metadata("design:type", String)
 ], Task.prototype, "code", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'company_id', type: 'bigint' }),
-    __metadata("design:type", String)
+    (0, typeorm_1.Column)({
+        name: 'company_id',
+        type: 'bigint',
+        nullable: true,
+    }),
+    __metadata("design:type", Object)
 ], Task.prototype, "companyId", void 0);
 __decorate([
-    (0, typeorm_1.ManyToOne)(() => company_entity_1.Company, (company) => company.tasks),
+    (0, typeorm_1.ManyToOne)(() => company_entity_1.Company, (company) => company.tasks, {
+        nullable: true,
+    }),
     (0, typeorm_1.JoinColumn)({ name: 'company_id' }),
-    __metadata("design:type", company_entity_1.Company)
+    __metadata("design:type", Object)
 ], Task.prototype, "company", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'text' }),
@@ -94,6 +107,25 @@ __decorate([
     }),
     __metadata("design:type", Object)
 ], Task.prototype, "deletedAt", void 0);
+__decorate([
+    (0, typeorm_1.OneToMany)(() => task_assignment_entity_1.TaskAssignment, (assignment) => assignment.task),
+    __metadata("design:type", Array)
+], Task.prototype, "assignments", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ name: 'service_type_id', type: 'integer', nullable: true }),
+    __metadata("design:type", Object)
+], Task.prototype, "serviceTypeId", void 0);
+__decorate([
+    (0, typeorm_1.ManyToOne)(() => service_type_entity_1.ServiceType, (serviceType) => serviceType.tasks, {
+        nullable: true,
+    }),
+    (0, typeorm_1.JoinColumn)({ name: 'service_type_id' }),
+    __metadata("design:type", Object)
+], Task.prototype, "serviceType", void 0);
+__decorate([
+    (0, typeorm_1.OneToMany)(() => task_feedback_entity_1.TaskFeedback, (feedback) => feedback.task),
+    __metadata("design:type", Array)
+], Task.prototype, "feedbacks", void 0);
 exports.Task = Task = __decorate([
     (0, typeorm_1.Entity)('tasks')
 ], Task);

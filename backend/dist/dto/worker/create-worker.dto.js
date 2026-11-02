@@ -37,12 +37,21 @@ __decorate([
     (0, swagger_1.ApiProperty)({ example: 'Nguyễn Văn An' }),
     (0, class_validator_1.IsString)(),
     (0, class_validator_1.IsNotEmpty)({ message: 'Họ tên không được để trống' }),
+    (0, class_validator_1.Matches)(/\S/, {
+        message: 'Họ tên không được chỉ chứa khoảng trắng',
+    }),
     __metadata("design:type", String)
 ], CreateWorkerDto.prototype, "fullName", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({ example: '0901234567' }),
     (0, class_validator_1.IsString)(),
     (0, class_validator_1.IsNotEmpty)({ message: 'Số điện thoại không được để trống' }),
+    (0, class_validator_1.Length)(10, 10, {
+        message: 'Số điện thoại phải có đúng 10 chữ số',
+    }),
+    (0, class_validator_1.Matches)(/^[0-9]{10}$/, {
+        message: 'Số điện thoại chỉ được chứa chữ số',
+    }),
     __metadata("design:type", String)
 ], CreateWorkerDto.prototype, "phone", void 0);
 __decorate([

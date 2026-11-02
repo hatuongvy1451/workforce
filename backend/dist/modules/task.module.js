@@ -10,13 +10,15 @@ exports.TaskModule = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const task_entity_1 = require("../entities/task.entity");
-const task_repository_1 = require("../repositories/task.repository");
-const task_service_1 = require("../services/task.service");
-const task_controller_1 = require("../controllers/task.controller");
 const task_assignment_entity_1 = require("../entities/task-assignment.entity");
 const task_feedback_entity_1 = require("../entities/task-feedback.entity");
 const task_history_entity_1 = require("../entities/task-history.entity");
+const worker_entity_1 = require("../entities/worker.entity");
 const user_entity_1 = require("../entities/user.entity");
+const task_repository_1 = require("../repositories/task.repository");
+const task_service_1 = require("../services/task.service");
+const task_controller_1 = require("../controllers/task.controller");
+const mail_module_1 = require("./mail.module");
 let TaskModule = class TaskModule {
 };
 exports.TaskModule = TaskModule;
@@ -28,20 +30,17 @@ exports.TaskModule = TaskModule = __decorate([
                 task_assignment_entity_1.TaskAssignment,
                 task_feedback_entity_1.TaskFeedback,
                 task_history_entity_1.TaskHistory,
-                Worker,
+                worker_entity_1.Worker,
                 user_entity_1.User,
-            ])
+            ]),
+            mail_module_1.MailModule,
         ],
-        controllers: [
-            task_controller_1.TaskController,
-        ],
+        controllers: [task_controller_1.TaskController],
         providers: [
             task_repository_1.TaskRepository,
             task_service_1.TaskService,
         ],
-        exports: [
-            task_service_1.TaskService,
-        ],
+        exports: [task_service_1.TaskService],
     })
 ], TaskModule);
 //# sourceMappingURL=task.module.js.map

@@ -3,6 +3,7 @@ import { Company } from './company.entity';
 import { Skill } from './skill.entity';
 import { TaskAssignment } from './task-assignment.entity';
 import { ServiceType } from './service-type.entity';
+import { TaskFeedback } from './task-feedback.entity';
 
 @Entity('tasks')
 export class Task {
@@ -76,4 +77,10 @@ export class Task {
     })
     @JoinColumn({ name: 'service_type_id' })
     serviceType: ServiceType | null;
+
+    @OneToMany(
+        () => TaskFeedback,
+        (feedback) => feedback.task,
+    )
+    feedbacks: TaskFeedback[];
 }

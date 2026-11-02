@@ -17,6 +17,7 @@ const task_module_1 = require("./modules/task.module");
 const company_module_1 = require("./modules/company.module");
 const skill_module_1 = require("./modules/skill.module");
 const worker_module_1 = require("./modules/worker.module");
+const service_type_module_1 = require("./modules/service-type.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -34,6 +35,7 @@ exports.AppModule = AppModule = __decorate([
             company_module_1.CompanyModule,
             skill_module_1.SkillModule,
             worker_module_1.WorkerModule,
+            service_type_module_1.ServiceTypeModule,
         ],
     })
 ], AppModule);

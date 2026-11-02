@@ -1,14 +1,19 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, EntityManager } from 'typeorm';
 
 import { Task } from '../entities/task.entity';
+import { TaskFeedback } from '../entities/task-feedback.entity';
+import { TaskAssignment } from '../entities/task-assignment.entity';
 
 @Injectable()
 export class TaskRepository {
     constructor(
         @InjectRepository(Task)
         private readonly taskRepository: Repository<Task>,
+
+        @InjectRepository(TaskAssignment)
+        private readonly taskAssignmentRepository: Repository<TaskAssignment>,
     ) { }
 
     // Lấy danh sách công việc
@@ -24,6 +29,7 @@ export class TaskRepository {
                 assignments: {
                     worker: true,
                 },
+                feedbacks: true,
             },
             order: {
                 id: 'DESC',
@@ -80,6 +86,11 @@ export class TaskRepository {
             .leftJoinAndSelect('task.serviceType', 'serviceType')
             .leftJoinAndSelect('task.skill', 'skill')
             .leftJoinAndSelect('task.company', 'company')
+            .leftJoinAndSelect(
+                'task.feedbacks',
+                'feedback',
+                'feedback.assignment_id = assignment.id',
+            )
             .getMany();
     }
 
@@ -144,7 +155,12 @@ export class TaskRepository {
         return count > 0;
     }
 
-    async updateStatus(id: string, status: string): Promise<Task | null> {
+    // Cập nhật trạng thái công việc
+    async updateStatus(
+        id: string,
+        status: string,
+        reason?: string,
+    ): Promise<Task | null> {
         const task = await this.taskRepository.findOne({
             where: {
                 id,
@@ -154,6 +170,64 @@ export class TaskRepository {
 
         if (!task) {
             return null;
+        }
+
+        if (status === 'REJECTED') {
+            if (!reason?.trim()) {
+                throw new BadRequestException(
+                    'Vui lòng cung cấp lý do từ chối',
+                );
+            }
+
+            const assignment = await this.taskAssignmentRepository.findOne({
+                where: {
+                    taskId: id,
+                    endedAt: IsNull(),
+                },
+            });
+
+            if (!assignment) {
+                throw new BadRequestException(
+                    'Công việc chưa được phân công',
+                );
+            }
+
+            await this.taskRepository.manager.transaction(
+                async (manager) => {
+                    const feedbackRepository =
+                        manager.getRepository(TaskFeedback);
+
+                    // Kiểm tra feedback đang mở của assignment
+                    const existingFeedback = await feedbackRepository.findOne({
+                        where: {
+                            assignmentId: assignment.id,
+                            status: 'OPEN',
+                        },
+                    });
+
+                    if (existingFeedback) {
+                        throw new BadRequestException(
+                            'Bạn đã gửi yêu cầu từ chối công việc này và đang chờ xử lý',
+                        );
+                    }
+
+                    // Cập nhật trạng thái công việc
+                    task.status = 'REJECTED';
+                    await manager.save(Task, task);
+
+                    // Tạo feedback mới
+                    const feedback = feedbackRepository.create({
+                        taskId: id,
+                        assignmentId: assignment.id,
+                        reason: reason.trim(),
+                        status: 'OPEN',
+                    });
+
+                    await feedbackRepository.save(feedback);
+                },
+            );
+
+            return task;
         }
 
         task.status = status;

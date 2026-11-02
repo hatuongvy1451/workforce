@@ -8,6 +8,8 @@ import {
     MaxLength,
 } from 'class-validator';
 
+import { Type } from 'class-transformer';
+
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateTaskDto {
@@ -49,6 +51,7 @@ export class CreateTaskDto {
         description: 'ID kỹ năng yêu cầu',
     })
     @IsOptional()
+    @Type(() => Number)
     @IsInt()
     skillId?: number;
 
@@ -95,6 +98,7 @@ export class CreateTaskDto {
         example: 1,
     })
     @IsOptional()
+    @Type(() => Number)
     @IsInt()
     serviceTypeId?: number;
 }

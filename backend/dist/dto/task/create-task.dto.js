@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CreateTaskDto = void 0;
 const class_validator_1 = require("class-validator");
+const class_transformer_1 = require("class-transformer");
 const swagger_1 = require("@nestjs/swagger");
 class CreateTaskDto {
     code;
@@ -22,6 +23,8 @@ class CreateTaskDto {
     startDate;
     dueDate;
     priority;
+    workerId;
+    serviceTypeId;
 }
 exports.CreateTaskDto = CreateTaskDto;
 __decorate([
@@ -35,13 +38,13 @@ __decorate([
     __metadata("design:type", String)
 ], CreateTaskDto.prototype, "code", void 0);
 __decorate([
-    (0, swagger_1.ApiProperty)({
+    (0, swagger_1.ApiPropertyOptional)({
         example: '1',
         description: 'ID doanh nghiệp',
     }),
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
-    (0, class_validator_1.IsNotEmpty)({ message: 'Vui lòng chọn doanh nghiệp' }),
-    __metadata("design:type", String)
+    __metadata("design:type", Object)
 ], CreateTaskDto.prototype, "companyId", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({
@@ -67,6 +70,7 @@ __decorate([
         description: 'ID kỹ năng yêu cầu',
     }),
     (0, class_validator_1.IsOptional)(),
+    (0, class_transformer_1.Type)(() => Number),
     (0, class_validator_1.IsInt)(),
     __metadata("design:type", Number)
 ], CreateTaskDto.prototype, "skillId", void 0);
@@ -103,4 +107,24 @@ __decorate([
     (0, class_validator_1.IsIn)(['LOW', 'NORMAL', 'HIGH', 'URGENT']),
     __metadata("design:type", String)
 ], CreateTaskDto.prototype, "priority", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({
+        example: '1',
+        description: 'ID người phụ trách (có thể bỏ trống khi chưa phân công)',
+    }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)({ message: 'ID người phụ trách không được để trống' }),
+    __metadata("design:type", String)
+], CreateTaskDto.prototype, "workerId", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({
+        description: 'ID loại dịch vụ',
+        example: 1,
+    }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_transformer_1.Type)(() => Number),
+    (0, class_validator_1.IsInt)(),
+    __metadata("design:type", Number)
+], CreateTaskDto.prototype, "serviceTypeId", void 0);
 //# sourceMappingURL=create-task.dto.js.map
