@@ -6,6 +6,8 @@ import WorkerDashboardWorkspace from '@/components/worker-dashboard-workspace';
 import { API_URL } from '@/lib/api';
 import { TOKEN_COOKIE } from '@/lib/session';
 
+type UserRole = 'ADMIN' | 'OWNER' | 'WORKER' | 'ACCOUNTANT';
+
 const ROLE_LABELS: Record<string, string> = {
   ADMIN: 'Quản trị viên',
   OWNER: 'Chủ doanh nghiệp',
@@ -25,7 +27,7 @@ export default async function DashboardPage() {
   let user: {
     sub: string;
     email: string;
-    role: string;
+    role: UserRole;
   };
 
   try {
@@ -71,7 +73,8 @@ export default async function DashboardPage() {
   return (
     <DashboardWorkspace
       email={user.email}
-      roleLabel={ROLE_LABELS[user.role] ?? user.role}
+      role={user.role}
+      roleLabel={ROLE_LABELS[user.role]}
       logoutButton={<LogoutButton />}
     />
   );

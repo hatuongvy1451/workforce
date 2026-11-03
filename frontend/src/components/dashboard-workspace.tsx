@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 
+import SubscriptionInvoice from '@/components/subscription-invoice';
+
 type Status =
   | 'Chờ xử lý'
   | 'Đang thực hiện'
@@ -115,6 +117,7 @@ type Skill = {
 // === Props
 type Props = {
   email: string;
+  role: 'ADMIN' | 'OWNER' | 'WORKER' | 'ACCOUNTANT';
   roleLabel: string;
   logoutButton: ReactNode;
 };
@@ -162,10 +165,15 @@ function EmptyState({ message }: { message: string }) {
 
 export default function DashboardWorkspace({
   email,
+  role,
   roleLabel,
   logoutButton,
 }: Props) {
-  const [section, setSection] = useState('Tổng quan');
+  const [section, setSection] = useState(() =>
+    role === 'ACCOUNTANT'
+      ? 'Doanh nghiệp & thanh toán'
+      : 'Tổng quan'
+  );
 
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [loadingWorkers, setLoadingWorkers] = useState(false);
@@ -232,15 +240,42 @@ export default function DashboardWorkspace({
     .filter((t) => t.type === 'Chi')
     .reduce((sum, t) => sum + t.amount, 0);
 
-  const navItems = [
-    'Tổng quan',
-    'Công việc',
-    'Người lao động',
-    'Doanh nghiệp & thanh toán',
-    'Văn hóa & hoạt động',
-    'Thu chi',
-    'Dịch vụ công',
+  type Role = 'ADMIN' | 'OWNER' | 'WORKER' | 'ACCOUNTANT';
+
+  const allNavItems: { label: string; roles: Role[] }[] = [
+    {
+      label: 'Tổng quan',
+      roles: ['ADMIN', 'OWNER',],
+    },
+    {
+      label: 'Công việc',
+      roles: ['ADMIN', 'OWNER'],
+    },
+    {
+      label: 'Người lao động',
+      roles: ['ADMIN', 'OWNER'],
+    },
+    {
+      label: 'Doanh nghiệp & thanh toán',
+      roles: ['ADMIN', 'ACCOUNTANT'],
+    },
+    {
+      label: 'Văn hóa & hoạt động',
+      roles: ['ADMIN'],
+    },
+    {
+      label: 'Thu chi',
+      roles: ['ADMIN', 'ACCOUNTANT'],
+    },
+    {
+      label: 'Dịch vụ công',
+      roles: ['ADMIN', 'OWNER'],
+    },
   ];
+
+  const navItems = allNavItems
+    .filter(item => item.roles.includes(role))
+    .map(item => item.label);
 
   const [today, setToday] = useState('');
 
@@ -1559,39 +1594,13 @@ export default function DashboardWorkspace({
             </div>
           )}
 
-          {/* Businesses and payments */}
-          {section === 'Doanh nghiệp & thanh toán' && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <h3 className="font-bold text-slate-900">
-                Doanh nghiệp & thanh toán
-              </h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Quản lý thông tin doanh nghiệp và tình trạng thanh toán.
-              </p>
-
-              <div className="mt-5 grid gap-4 sm:grid-cols-3">
-                {[
-                  { label: 'Tổng doanh nghiệp', value: 0 },
-                  { label: 'Đã thanh toán', value: 0 },
-                  { label: 'Chưa thanh toán', value: 0 },
-                ].map((item) => (
-                  <div
-                    key={item.label}
-                    className="rounded-lg bg-slate-50 p-4"
-                  >
-                    <p className="text-sm text-slate-500">{item.label}</p>
-                    <p className="mt-2 text-2xl font-bold text-slate-900">
-                      {item.value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-5">
-                <EmptyState message="Chưa có dữ liệu doanh nghiệp" />
-              </div>
-            </div>
-          )}
+          {section === 'Doanh nghiệp & thanh toán' &&
+            ['ADMIN', 'ACCOUNTANT'].includes(role) && (
+              <SubscriptionInvoice
+                email={email}
+                logoutButton={logoutButton}
+              />
+            )}
 
           {/* Activities */}
           {section === 'Văn hóa & hoạt động' && (
