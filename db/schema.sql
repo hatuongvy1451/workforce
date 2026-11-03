@@ -172,7 +172,7 @@ CREATE TABLE task_history (
 );
 
 -- =====================================================
--- ALTER: NOTIFICATIONS
+-- 13. NOTIFICATIONS
 -- =====================================================
 CREATE TABLE notifications (
     id BIGSERIAL PRIMARY KEY,
@@ -188,11 +188,105 @@ CREATE TABLE notifications (
 );
 
 -- =====================================================
+-- 14. SUBSCRIPTION_INVOICES
+-- =====================================================
+CREATE TABLE subscription_invoices (
+    id BIGSERIAL PRIMARY KEY,
+
+    subscription_id BIGINT NOT NULL
+        REFERENCES subscriptions(id),
+
+    company_id BIGINT NOT NULL
+        REFERENCES companies(id),
+
+    billing_period_start DATE NOT NULL,
+    billing_period_end DATE NOT NULL,
+
+    amount_due NUMERIC(18, 0) NOT NULL
+        CHECK (amount_due >= 0),
+
+    amount_paid NUMERIC(18, 0) NOT NULL DEFAULT 0
+        CHECK (amount_paid >= 0),
+
+    status TEXT NOT NULL DEFAULT 'UNPAID'
+        CHECK (status IN ('UNPAID', 'PARTIAL', 'PAID', 'OVERDUE')),
+
+    due_date DATE NOT NULL,
+    paid_at TIMESTAMPTZ,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    UNIQUE (
+        subscription_id,
+        billing_period_start,
+        billing_period_end
+    )
+);
+
+-- =====================================================
+-- 15. PAYMENT_TRANSACTIONS
+-- =====================================================
+CREATE TABLE payment_transactions (
+    id BIGSERIAL PRIMARY KEY,
+
+    invoice_id BIGINT NOT NULL
+        REFERENCES subscription_invoices(id),
+
+    amount NUMERIC(18, 0) NOT NULL
+        CHECK (amount > 0),
+
+    payer_name TEXT,
+    payer_reference TEXT,
+
+    payment_method TEXT
+        CHECK (
+            payment_method IS NULL
+            OR payment_method IN ('CASH', 'BANK_TRANSFER', 'OTHER')
+        ),
+
+    transaction_code TEXT,
+    note TEXT,
+
+    received_by BIGINT REFERENCES users(id),
+
+    paid_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- =====================================================
+-- 16. SUBSCRIPTION INVOICE REMINDERS
+-- Lưu lịch sử email nhắc hạn hóa đơn
+-- =====================================================
+CREATE TABLE subscription_invoice_reminders (
+    id BIGSERIAL PRIMARY KEY,
+
+    invoice_id BIGINT NOT NULL
+        REFERENCES subscription_invoices(id)
+        ON DELETE CASCADE,
+
+    reminder_type TEXT NOT NULL
+        CHECK (reminder_type IN ('DUE_SOON', 'OVERDUE')),
+
+    -- Ngày hệ thống gửi email nhắc
+    reminder_date DATE NOT NULL DEFAULT CURRENT_DATE,
+
+    sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    -- Không gửi trùng cùng loại nhắc cho cùng hóa đơn trong cùng ngày
+    CONSTRAINT uq_invoice_reminder_type_date
+        UNIQUE (invoice_id, reminder_type, reminder_date)
+);
+
+CREATE INDEX idx_subscription_invoice_reminders_invoice
+ON subscription_invoice_reminders(invoice_id);
+
+-- =====================================================
 -- SAMPLE DATA
 -- =====================================================
 
 -- =====================================================
--- 13. USERS
+-- 17. USERS
 -- Password demo: cần thay bằng BCrypt hash hợp lệ
 -- =====================================================
 INSERT INTO users (id, email, password_hash, role, active)
@@ -204,7 +298,7 @@ VALUES
 (5, 'worker2@gmail.com', '$2b$10$kn1oNfW3RHtS2vVohxH/cO/DW1ytI1Dgj3PigDXOkaDdlRWtkp9bq', 'WORKER', TRUE);
 
 -- =====================================================
--- 14. SKILLS
+-- 18. SKILLS
 -- =====================================================
 INSERT INTO skills (id, code, name)
 VALUES
@@ -218,7 +312,7 @@ VALUES
 (8, 'LAPDAT', 'Lắp đặt thiết bị');
 
 -- =====================================================
--- 15. WORKERS
+-- 19. WORKERS
 -- =====================================================
 INSERT INTO workers
 (id, code, user_id, full_name, phone, area, status)
@@ -231,7 +325,7 @@ VALUES
 (6, 'W006', NULL, 'Đặng Minh Phúc', '0956789012', 'Tân Bình', 'ACTIVE');
 
 -- =====================================================
--- 16. WORKER_SKILLS
+-- 20. WORKER_SKILLS
 -- =====================================================
 INSERT INTO worker_skills (worker_id, skill_id)
 VALUES
@@ -243,7 +337,7 @@ VALUES
 (6, 1), (6, 5), (6, 7);
 
 -- =====================================================
--- 17. COMPANIES
+-- 21. COMPANIES
 -- =====================================================
 INSERT INTO companies
 (id, code, name, tax_code, contact_name, email, phone,
@@ -266,7 +360,7 @@ VALUES
  'thanhcong@gmail.com', '0907777888', 2, 'INACTIVE');
 
 -- =====================================================
--- 18. SERVICE_PLANS
+-- 22. SERVICE_PLANS
 -- =====================================================
 INSERT INTO service_plans (id, name, cycle, price)
 VALUES
@@ -276,7 +370,7 @@ VALUES
 (4, 'Gói Premium', 'MONTH', 3000000);
 
 -- =====================================================
--- 19. SUBSCRIPTIONS
+-- 23. SUBSCRIPTIONS
 -- =====================================================
 INSERT INTO subscriptions
 (id, company_id, plan_id, start_date, status)
@@ -287,7 +381,7 @@ VALUES
 (4, 4, 4, '2026-08-01', 'EXPIRED');
 
 -- =====================================================
--- 20. SERVICE_TYPES
+-- 24. SERVICE_TYPES
 -- =====================================================
 INSERT INTO service_types (id, code, name, description)
 VALUES
@@ -298,7 +392,7 @@ VALUES
 (5, 'KHAC', 'Khác', 'Các dịch vụ khác');
 
 -- =====================================================
--- 21. TASKS
+-- 25. TASKS
 -- =====================================================
 INSERT INTO tasks
 (id, code, company_id, title, service_type_id, description, skill_id,
@@ -345,7 +439,7 @@ VALUES
  'NORMAL', 'UNASSIGNED');
 
 -- =====================================================
--- 22. TASK_ASSIGNMENTS
+-- 26. TASK_ASSIGNMENTS
 -- =====================================================
 INSERT INTO task_assignments
 (id, task_id, worker_id, assigned_by, assigned_at, ended_at, end_reason)
@@ -362,15 +456,145 @@ VALUES
 (5, 5, 6, 1, '2026-10-29 08:00:00', NULL, NULL);
 
 -- =====================================================
--- 23. TASK_FEEDBACK
+-- 27. SUBSCRIPTION INVOICES
+-- =====================================================
+INSERT INTO subscription_invoices
+(
+    id,
+    subscription_id,
+    company_id,
+    billing_period_start,
+    billing_period_end,
+    amount_due,
+    amount_paid,
+    status,
+    due_date,
+    paid_at
+)
+VALUES
+-- ABC: Đã thanh toán, người ngoài thanh toán thay
+(1, 1, 1, '2026-10-01', '2026-12-31',
+ 2700000, 2700000, 'PAID', '2026-10-10',
+ '2026-10-08 10:30:00+07'),
+
+-- ABC: Thanh toán một phần
+(2, 1, 1, '2027-01-01', '2027-03-31',
+ 2700000, 1000000, 'PARTIAL', '2027-01-10', NULL),
+
+-- Minh Phát: Đã thanh toán đủ
+(3, 2, 2, '2026-09-15', '2027-09-14',
+ 10000000, 10000000, 'PAID', '2026-09-25',
+ '2026-09-22 14:00:00+07'),
+
+-- Minh Phát: Chưa thanh toán
+(4, 2, 2, '2027-09-15', '2028-09-14',
+ 10000000, 0, 'UNPAID', '2027-09-25', NULL),
+
+-- An Phú: Thanh toán hai lần
+(5, 3, 3, '2026-10-10', '2026-11-09',
+ 1000000, 500000, 'PARTIAL', '2026-10-20', NULL),
+
+-- An Phú: Chưa thanh toán
+(6, 3, 3, '2026-11-10', '2026-12-09',
+ 1000000, 0, 'UNPAID', '2026-11-20', NULL),
+
+-- Thành Công: Quá hạn
+(7, 4, 4, '2026-08-01', '2026-08-31',
+ 3000000, 0, 'OVERDUE', '2026-08-10', NULL),
+
+-- ABC: Đã thanh toán thay
+(8, 1, 1, '2026-07-01', '2026-09-30',
+ 2700000, 2700000, 'PAID', '2026-07-10',
+ '2026-07-09 09:00:00+07');
+
+
+-- =====================================================
+-- 28. PAYMENT TRANSACTIONS
+-- =====================================================
+INSERT INTO payment_transactions
+(
+    id,
+    invoice_id,
+    amount,
+    payer_name,
+    payer_reference,
+    payment_method,
+    transaction_code,
+    note,
+    received_by,
+    paid_at
+)
+VALUES
+-- INV-1: Nguyễn Văn B trả thay ABC
+(1, 1, 2700000,
+ 'Nguyễn Văn B',
+ '0123456789 - Vietcombank',
+ 'BANK_TRANSFER',
+ 'FT20261008001',
+ 'Thanh toán thay Công ty TNHH Xây dựng ABC',
+ 4,
+ '2026-10-08 10:30:00+07'),
+
+-- INV-2: ABC thanh toán một phần
+(2, 2, 1000000,
+ 'Công ty TNHH Xây dựng ABC',
+ 'Tài khoản công ty',
+ 'BANK_TRANSFER',
+ 'FT20261201001',
+ 'Thanh toán trước một phần',
+ 4,
+ '2026-12-01 09:00:00+07'),
+
+-- INV-3: Đại diện Minh Phát thanh toán
+(3, 3, 10000000,
+ 'Trần Thị Lan',
+ 'Đại diện Công ty Cổ phần Minh Phát',
+ 'BANK_TRANSFER',
+ 'FT20260922001',
+ 'Thanh toán phí dịch vụ năm',
+ 4,
+ '2026-09-22 14:00:00+07'),
+
+-- INV-5: Thanh toán lần 1
+(4, 5, 300000,
+ 'Lê Quốc Huy',
+ 'Đại diện Công ty Nội thất An Phú',
+ 'BANK_TRANSFER',
+ 'FT20261015001',
+ 'Thanh toán lần đầu',
+ 4,
+ '2026-10-15 10:00:00+07'),
+
+-- INV-5: Thanh toán lần 2, người khác trả thay
+(5, 5, 200000,
+ 'Nguyễn Văn B',
+ '0123456789 - Vietcombank',
+ 'BANK_TRANSFER',
+ 'FT20261018001',
+ 'Thanh toán bổ sung thay Công ty An Phú',
+ 4,
+ '2026-10-18 15:30:00+07'),
+
+-- INV-8: Nguyễn Văn B trả thay ABC
+(6, 8, 2700000,
+ 'Nguyễn Văn B',
+ '0123456789 - Vietcombank',
+ 'BANK_TRANSFER',
+ 'FT20260709001',
+ 'Thanh toán thay Công ty ABC',
+ 4,
+ '2026-07-09 09:00:00+07');
+
+-- =====================================================
+-- 29. TASK_FEEDBACK
 -- =====================================================
 
 -- =====================================================
--- 24. TASK_HISTORY
+-- 30. TASK_HISTORY
 -- =====================================================
 
 -- =====================================================
--- 25. RESET AUTO INCREMENT SEQUENCES
+-- 31. RESET AUTO INCREMENT SEQUENCES
 -- =====================================================
 SELECT setval(pg_get_serial_sequence('users', 'id'), (SELECT MAX(id) FROM users));
 SELECT setval(pg_get_serial_sequence('skills', 'id'), (SELECT MAX(id) FROM skills));
@@ -384,7 +608,13 @@ SELECT setval(pg_get_serial_sequence('task_assignments', 'id'), (SELECT MAX(id) 
 SELECT setval(pg_get_serial_sequence('task_feedback', 'id'), (SELECT MAX(id) FROM task_feedback));
 SELECT setval(pg_get_serial_sequence('task_history', 'id'), (SELECT MAX(id) FROM task_history));
 SELECT setval(pg_get_serial_sequence('notifications', 'id'), (SELECT MAX(id) FROM notifications));
-
+SELECT setval(pg_get_serial_sequence('subscription_invoices', 'id'), (SELECT MAX(id) FROM subscription_invoices));
+SELECT setval(pg_get_serial_sequence('payment_transactions', 'id'), (SELECT MAX(id) FROM payment_transactions));
+SELECT setval(
+    pg_get_serial_sequence('subscription_invoice_reminders', 'id'),
+    COALESCE((SELECT MAX(id) FROM subscription_invoice_reminders), 1),
+    (SELECT MAX(id) IS NOT NULL FROM subscription_invoice_reminders)
+);
 COMMIT;
 
 -- =====================================================

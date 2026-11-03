@@ -9,10 +9,14 @@ import { CompanyModule } from './modules/company.module';
 import { SkillModule } from './modules/skill.module';
 import { WorkerModule } from './modules/worker.module';
 import { ServiceTypeModule } from './modules/service-type.module';
+import { SubscriptionInvoiceModule } from './modules/subscription-invoice.module';
+import { SubscriptionModule } from './modules/subscription.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ScheduleModule.forRoot(),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: databaseConfig,
@@ -24,6 +28,8 @@ import { ServiceTypeModule } from './modules/service-type.module';
     SkillModule,
     WorkerModule,
     ServiceTypeModule,
+    SubscriptionInvoiceModule,
+    SubscriptionModule,
   ],
 })
 export class AppModule {}
