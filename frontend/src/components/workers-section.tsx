@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Toast from '@/components/toast';
 
 type Skill = {
   id: number;
@@ -37,6 +38,11 @@ export default function WorkersSection() {
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [loading, setLoading] = useState(false);
+
+  const [toast, setToast] = useState<{
+    message: string;
+    type: 'success' | 'error';
+  } | null>(null);
 
   // Bộ lọc
   const [searchText, setSearchText] = useState('');
@@ -91,7 +97,10 @@ export default function WorkersSection() {
       setWorkers(mapped);
     } catch (error) {
       console.error(error);
-      alert('Không thể tải danh sách người lao động');
+      setToast({
+        message: 'Không thể tải danh sách người lao động',
+        type: 'error',
+      });
     } finally {
       setLoading(false);
     }
@@ -109,7 +118,10 @@ export default function WorkersSection() {
       setSkills(Array.isArray(result) ? result : result.data ?? []);
     } catch (error) {
       console.error(error);
-      alert('Không thể tải danh sách chuyên môn');
+      setToast({
+        message: 'Không thể tải danh sách chuyên môn',
+        type: 'error',
+      });
     }
   }, []);
 
@@ -255,7 +267,10 @@ export default function WorkersSection() {
       !workerName.trim() ||
       !workerPhone.trim()
     ) {
-      alert('Vui lòng nhập đầy đủ mã, họ tên và số điện thoại');
+      setToast({
+        message: 'Vui lòng nhập đầy đủ mã, họ và tên, số điện thoại',
+        type: 'error',
+      });
       return;
     }
 
@@ -281,12 +296,12 @@ export default function WorkersSection() {
           body: JSON.stringify(
             editingId
               ? {
-                  fullName: payload.fullName,
-                  phone: payload.phone,
-                  area: payload.area,
-                  status: payload.status,
-                  skillIds: payload.skillIds,
-                }
+                fullName: payload.fullName,
+                phone: payload.phone,
+                area: payload.area,
+                status: payload.status,
+                skillIds: payload.skillIds,
+              }
               : payload,
           ),
         },
@@ -300,21 +315,23 @@ export default function WorkersSection() {
         );
       }
 
-      alert(
-        editingId
+      setToast({
+        message: editingId
           ? 'Cập nhật người lao động thành công'
           : 'Thêm người lao động thành công',
-      );
+        type: 'success',
+      });
 
       resetForm();
       await fetchWorkers();
     } catch (error) {
       console.error(error);
-      alert(
-        error instanceof Error
+      setToast({
+        message: error instanceof Error
           ? error.message
           : 'Có lỗi xảy ra khi lưu dữ liệu',
-      );
+        type: 'error',
+      });
     }
   };
 
@@ -336,18 +353,30 @@ export default function WorkersSection() {
         throw new Error(result?.message || 'Xóa thất bại');
       }
 
-      alert('Xóa người lao động thành công');
+      setToast({
+        message: 'Xóa người lao động thành công',
+        type: 'success',
+      });
       await fetchWorkers();
     } catch (error) {
       console.error(error);
-      alert(
-        error instanceof Error ? error.message : 'Không thể xóa',
-      );
+      setToast({
+        message: error instanceof Error ? error.message : 'Không thể xóa',
+        type: 'error',
+      });
     }
   };
 
   return (
     <div className="space-y-6">
+      {toast && (
+        <Toast
+          message={toast.message}
+          type={toast.type}
+          onClose={() => setToast(null)}
+        />
+      )}
+
       {/* Tiêu đề */}
       <div className="flex items-center justify-between">
         <div>
@@ -534,11 +563,10 @@ export default function WorkersSection() {
 
                     <td className="px-5 py-4">
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium ${
-                          worker.status === 'ACTIVE'
-                            ? 'bg-green-100 text-green-700'
-                            : 'bg-gray-100 text-gray-600'
-                        }`}
+                        className={`rounded-full px-3 py-1 text-xs font-medium ${worker.status === 'ACTIVE'
+                          ? 'bg-green-100 text-green-700'
+                          : 'bg-gray-100 text-gray-600'
+                          }`}
                       >
                         {worker.status === 'ACTIVE'
                           ? 'Đang hoạt động'
@@ -597,11 +625,10 @@ export default function WorkersSection() {
                   key={page}
                   type="button"
                   onClick={() => setCurrentPage(page)}
-                  className={`h-9 min-w-9 rounded-lg px-3 text-sm ${
-                    currentPage === page
-                      ? 'bg-blue-600 text-white'
-                      : 'border text-gray-700 hover:bg-gray-100'
-                  }`}
+                  className={`h-9 min-w-9 rounded-lg px-3 text-sm ${currentPage === page
+                    ? 'bg-blue-600 text-white'
+                    : 'border text-gray-700 hover:bg-gray-100'
+                    }`}
                 >
                   {page}
                 </button>

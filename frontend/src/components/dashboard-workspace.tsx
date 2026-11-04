@@ -4,6 +4,9 @@ import { useState, useEffect, useCallback } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 
 import SubscriptionInvoice from '@/components/subscription-invoice';
+import TaskPaymentWorkspace from '@/components/task-payment-workspace';
+import TaskWorkspace from '@/components/task-workspace';
+import Toast from '@/components/toast';
 
 type Status =
   | 'Chờ xử lý'
@@ -123,11 +126,32 @@ type Props = {
 };
 
 // === Transaction
+type TaskPaymentApi = {
+  id: string | number;
+  amount: string | number;
+  note?: string | null;
+  transactionCode?: string | null;
+  paidAt?: string | null;
+  task?: {
+    name?: string;
+    title?: string;
+  } | null;
+};
+
+type ExpenseApi = {
+  id: string | number;
+  amount: string | number;
+  title?: string | null;
+  note?: string | null;
+  paidAt?: string | null;
+};
+
 type Transaction = {
-  id: number;
+  id: string;
   type: 'Thu' | 'Chi';
   amount: number;
   note: string;
+  paidAt?: string | null;
 };
 
 // === ServiceType
@@ -175,6 +199,11 @@ export default function DashboardWorkspace({
       : 'Tổng quan'
   );
 
+  const [toast, setToast] = useState<{
+    message: string;
+    type: 'success' | 'error';
+  } | null>(null);
+
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [loadingWorkers, setLoadingWorkers] = useState(false);
   const [workerError, setWorkerError] = useState('');
@@ -188,6 +217,9 @@ export default function DashboardWorkspace({
 
   const [activities, setActivities] = useState<string[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+
+  const [loadingTransactions, setLoadingTransactions] = useState(false);
+  const [transactionError, setTransactionError] = useState('');
 
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -223,12 +255,6 @@ export default function DashboardWorkspace({
   const [showActivityForm, setShowActivityForm] = useState(false);
   const [activityName, setActivityName] = useState('');
 
-  // Form thu chi
-  const [transactionType, setTransactionType] =
-    useState<'Thu' | 'Chi'>('Thu');
-  const [transactionAmount, setTransactionAmount] = useState('');
-  const [transactionNote, setTransactionNote] = useState('');
-
   const [editingTask, setEditingTask] = useState<number | null>(null);
   const [editingWorker, setEditingWorker] = useState<string | null>(null);
 
@@ -259,10 +285,10 @@ export default function DashboardWorkspace({
       label: 'Doanh nghiệp & thanh toán',
       roles: ['ADMIN', 'ACCOUNTANT'],
     },
-    {
-      label: 'Văn hóa & hoạt động',
-      roles: ['ADMIN'],
-    },
+    // {
+    //   label: 'Văn hóa & hoạt động',
+    //   roles: ['ADMIN'],
+    // },
     {
       label: 'Thu chi',
       roles: ['ADMIN', 'ACCOUNTANT'],
@@ -442,7 +468,10 @@ export default function DashboardWorkspace({
     e.preventDefault();
 
     if (!taskTitle.trim() || !taskWorker || !taskDue) {
-      alert('Vui lòng nhập đầy đủ thông tin');
+      setToast({
+        message: 'Vui lòng nhập đầy đủ thông tin',
+        type: 'error',
+      });
       return;
     }
 
@@ -529,70 +558,74 @@ export default function DashboardWorkspace({
         }),
       );
 
-      alert('Lưu công việc thành công');
+      setToast({
+        message: 'Lưu công việc thành công',
+        type: 'success',
+      });
       closeTaskForm();
     } catch (error) {
       console.error('Lỗi lưu công việc:', error);
 
-      alert(
-        error instanceof Error
+      setToast({
+        message: error instanceof Error
           ? error.message
           : 'Có lỗi xảy ra khi lưu công việc',
-      );
+        type: 'error',
+      });
     }
   }
 
   // Hàm xóa công việc
-  async function deleteTask(id: number) {
-    const confirmed = window.confirm(
-      'Bạn có chắc chắn muốn xóa công việc này không?',
-    );
+  // async function deleteTask(id: number) {
+  //   const confirmed = window.confirm(
+  //     'Bạn có chắc chắn muốn xóa công việc này không?',
+  //   );
 
-    if (!confirmed) return;
+  //   if (!confirmed) return;
 
-    try {
-      const response = await fetch(`/api/tasks/${id}`, {
-        method: 'DELETE',
-      });
+  //   try {
+  //     const response = await fetch(`/api/tasks/${id}`, {
+  //       method: 'DELETE',
+  //     });
 
-      const data = await response.json().catch(() => ({}));
+  //     const data = await response.json().catch(() => ({}));
 
-      if (!response.ok) {
-        throw new Error(data.message || 'Không thể xóa công việc');
-      }
+  //     if (!response.ok) {
+  //       throw new Error(data.message || 'Không thể xóa công việc');
+  //     }
 
-      // Chỉ cập nhật giao diện sau khi API xóa thành công
-      setTasks((old) => old.filter((task) => task.id !== id));
+  //     // Chỉ cập nhật giao diện sau khi API xóa thành công
+  //     setTasks((old) => old.filter((task) => task.id !== id));
 
-      alert(data.message || 'Xóa công việc thành công');
-    } catch (error) {
-      console.error('Lỗi xóa công việc:', error);
+  //     alert(data.message || 'Xóa công việc thành công');
+  //   } catch (error) {
+  //     console.error('Lỗi xóa công việc:', error);
 
-      alert(
-        error instanceof Error
-          ? error.message
-          : 'Đã xảy ra lỗi khi xóa công việc',
-      );
-    }
-  }
+  //     alert(
+  //       error instanceof Error
+  //         ? error.message
+  //         : 'Đã xảy ra lỗi khi xóa công việc',
+  //     );
+  //   }
+  // }
 
   // Hàm mở form sửa công việc
-  function openEditTask(task: Task) {
-    setEditingTask(task.id);
-    setTaskCode(task.code || '');
-    setTaskTitle(task.title);
-    setTaskDescription(task.description);
-    setTaskType(
-      task.serviceTypeId ? String(task.serviceTypeId) : '',
-    );
-    setTaskWorker(task.workerId);
-    setTaskSkill(task.skillId ? String(task.skillId) : '');
-    setTaskDue(task.dueDate);
-    setTaskLocation(task.location);
-    setTaskStartDate(task.startDate);
-    setTaskPriority(task.priority);
-    setShowTaskForm(true);
-  }
+  // function openEditTask(task: Task) {
+  //   setEditingTask(task.id);
+  //   setTaskCode(task.code || '');
+  //   setTaskTitle(task.title);
+  //   setTaskDescription(task.description);
+  //   setTaskType(
+  //     task.serviceTypeId ? String(task.serviceTypeId) : '',
+  //   );
+  //   setTaskWorker(task.workerId);
+  //   setTaskSkill(task.skillId ? String(task.skillId) : '');
+  //   setTaskDue(task.dueDate);
+  //   setTaskLocation(task.location);
+  //   setTaskStartDate(task.startDate);
+  //   setTaskPriority(task.priority);
+  //   setShowTaskForm(true);
+  // }
 
   // Hàm đóng form công việc
   function closeTaskForm() {
@@ -728,121 +761,121 @@ export default function DashboardWorkspace({
   }
 
   // Hàm lưu hành động
-  function saveActivity(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  // function saveActivity(e: FormEvent<HTMLFormElement>) {
+  //   e.preventDefault();
 
-    if (!activityName.trim()) return;
+  //   if (!activityName.trim()) return;
 
-    setActivities((old) => [...old, activityName.trim()]);
-    setActivityName('');
-    setShowActivityForm(false);
-  }
+  //   setActivities((old) => [...old, activityName.trim()]);
+  //   setActivityName('');
+  //   setShowActivityForm(false);
+  // }
 
-  function saveTransaction(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  // function saveTransaction(e: FormEvent<HTMLFormElement>) {
+  //   e.preventDefault();
 
-    const amount = Number(transactionAmount);
+  //   const amount = Number(transactionAmount);
 
-    if (!amount || amount <= 0 || !transactionNote.trim()) return;
+  //   if (!amount || amount <= 0 || !transactionNote.trim()) return;
 
-    setTransactions((old) => [
-      {
-        id: Date.now(),
-        type: transactionType,
-        amount,
-        note: transactionNote.trim(),
-      },
-      ...old,
-    ]);
+  //   setTransactions((old) => [
+  //     {
+  //       id: Date.now(),
+  //       type: transactionType,
+  //       amount,
+  //       note: transactionNote.trim(),
+  //     },
+  //     ...old,
+  //   ]);
 
-    setTransactionAmount('');
-    setTransactionNote('');
-  }
+  //   setTransactionAmount('');
+  //   setTransactionNote('');
+  // }
 
   // Hàm xuất toàn bộ công việc ra CSV
-  function exportTasks() {
-    const rows = [
-      [
-        'ID',
-        'Mã công việc',
-        'Tên công việc',
-        'Mô tả',
-        'Loại dịch vụ',
-        'Người phụ trách',
-        'ID người phụ trách',
-        'ID chuyên môn',
-        'Địa điểm',
-        'Ngày bắt đầu',
-        'Hạn hoàn thành',
-        'Mức độ ưu tiên',
-        'Trạng thái',
-      ],
-      ...tasks.map((task) => {
-        const priorityLabels: Record<string, string> = {
-          LOW: 'Thấp',
-          NORMAL: 'Bình thường',
-          HIGH: 'Cao',
-          URGENT: 'Khẩn cấp',
-        };
+  // function exportTasks() {
+  //   const rows = [
+  //     [
+  //       'ID',
+  //       'Mã công việc',
+  //       'Tên công việc',
+  //       'Mô tả',
+  //       'Loại dịch vụ',
+  //       'Người phụ trách',
+  //       'ID người phụ trách',
+  //       'ID chuyên môn',
+  //       'Địa điểm',
+  //       'Ngày bắt đầu',
+  //       'Hạn hoàn thành',
+  //       'Mức độ ưu tiên',
+  //       'Trạng thái',
+  //     ],
+  //     ...tasks.map((task) => {
+  //       const priorityLabels: Record<string, string> = {
+  //         LOW: 'Thấp',
+  //         NORMAL: 'Bình thường',
+  //         HIGH: 'Cao',
+  //         URGENT: 'Khẩn cấp',
+  //       };
 
-        const formatDate = (date: string) => {
-          if (!date) return '';
+  //       const formatDate = (date: string) => {
+  //         if (!date) return '';
 
-          const parsedDate = new Date(date);
-          if (Number.isNaN(parsedDate.getTime())) return date;
+  //         const parsedDate = new Date(date);
+  //         if (Number.isNaN(parsedDate.getTime())) return date;
 
-          return new Intl.DateTimeFormat('vi-VN', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-            timeZone: 'UTC',
-          }).format(parsedDate);
-        };
+  //         return new Intl.DateTimeFormat('vi-VN', {
+  //           day: '2-digit',
+  //           month: '2-digit',
+  //           year: 'numeric',
+  //           timeZone: 'UTC',
+  //         }).format(parsedDate);
+  //       };
 
-        return [
-          String(task.id),
-          task.code || '',
-          task.title || '',
-          task.description || '',
-          task.type || '',
-          task.worker || '',
-          task.workerId || '',
-          task.skillId !== null ? String(task.skillId) : '',
-          task.location || '',
-          formatDate(task.startDate),
-          formatDate(task.dueDate),
-          priorityLabels[task.priority] || task.priority || '',
-          task.status || '',
-        ];
-      }),
-    ];
+  //       return [
+  //         String(task.id),
+  //         task.code || '',
+  //         task.title || '',
+  //         task.description || '',
+  //         task.type || '',
+  //         task.worker || '',
+  //         task.workerId || '',
+  //         task.skillId !== null ? String(task.skillId) : '',
+  //         task.location || '',
+  //         formatDate(task.startDate),
+  //         formatDate(task.dueDate),
+  //         priorityLabels[task.priority] || task.priority || '',
+  //         task.status || '',
+  //       ];
+  //     }),
+  //   ];
 
-    const csv =
-      '\uFEFF' +
-      rows
-        .map((row) =>
-          row
-            .map((cell) => `"${String(cell).replaceAll('"', '""')}"`)
-            .join(','),
-        )
-        .join('\r\n');
+  //   const csv =
+  //     '\uFEFF' +
+  //     rows
+  //       .map((row) =>
+  //         row
+  //           .map((cell) => `"${String(cell).replaceAll('"', '""')}"`)
+  //           .join(','),
+  //       )
+  //       .join('\r\n');
 
-    const blob = new Blob([csv], {
-      type: 'text/csv;charset=utf-8;',
-    });
+  //   const blob = new Blob([csv], {
+  //     type: 'text/csv;charset=utf-8;',
+  //   });
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
+  //   const url = URL.createObjectURL(blob);
+  //   const link = document.createElement('a');
 
-    link.href = url;
-    link.download = 'danh-sach-cong-viec.csv';
+  //   link.href = url;
+  //   link.download = 'danh-sach-cong-viec.csv';
 
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  //   document.body.appendChild(link);
+  //   link.click();
+  //   document.body.removeChild(link);
 
-    URL.revokeObjectURL(url);
-  }
+  //   URL.revokeObjectURL(url);
+  // }
 
   // Hàm lọc công việc
   const currentDate = new Date();
@@ -969,8 +1002,105 @@ export default function DashboardWorkspace({
     fetchServiceTypes();
   }, []);
 
+  // Load dữ liệu thu chi từ API
+  const loadTransactions = useCallback(async () => {
+    try {
+      setLoadingTransactions(true);
+      setTransactionError('');
+
+      const [paymentRes, expenseRes] = await Promise.all([
+        fetch('/api/task-payments', {
+          method: 'GET',
+          cache: 'no-store',
+        }),
+        fetch('/api/expense-transactions', {
+          method: 'GET',
+          cache: 'no-store',
+        }),
+      ]);
+
+      const [paymentResult, expenseResult] = await Promise.all([
+        paymentRes.json(),
+        expenseRes.json(),
+      ]);
+
+      if (!paymentRes.ok || !paymentResult.ok) {
+        throw new Error(
+          paymentResult.data?.message ||
+          'Không thể tải danh sách khoản thu',
+        );
+      }
+
+      if (!expenseRes.ok || !expenseResult.ok) {
+        throw new Error(
+          expenseResult.data?.message ||
+          'Không thể tải danh sách khoản chi',
+        );
+      }
+
+      const payments: TaskPaymentApi[] = paymentResult.data;
+      const expenses: ExpenseApi[] = expenseResult.data;
+
+      if (!Array.isArray(payments) || !Array.isArray(expenses)) {
+        throw new Error('Dữ liệu giao dịch trả về không hợp lệ');
+      }
+
+      const incomeTransactions: Transaction[] = payments.map((item) => ({
+        id: String(item.id),
+        type: 'Thu',
+        amount: Number(item.amount),
+        note:
+          item.note ||
+          item.transactionCode ||
+          item.task?.name ||
+          item.task?.title ||
+          'Thu tiền công việc',
+        paidAt: item.paidAt,
+      }));
+
+      const expenseTransactions: Transaction[] = expenses.map((item) => ({
+        id: String(item.id),
+        type: 'Chi',
+        amount: Number(item.amount),
+        note: item.title || item.note || 'Chi phí công việc',
+        paidAt: item.paidAt,
+      }));
+
+      setTransactions(
+        [...incomeTransactions, ...expenseTransactions].sort(
+          (a, b) =>
+            new Date(b.paidAt || 0).getTime() -
+            new Date(a.paidAt || 0).getTime(),
+        ),
+      );
+    } catch (error) {
+      setTransactionError(
+        error instanceof Error
+          ? error.message
+          : 'Đã xảy ra lỗi khi tải dữ liệu thu chi',
+      );
+    } finally {
+      setLoadingTransactions(false);
+    }
+  }, []);
+
+  // Tải lại thu chi mỗi khi người dùng vào Tổng quan
+  useEffect(() => {
+    if (section === 'Tổng quan') {
+      loadTransactions();
+    }
+  }, [section, loadTransactions]);
+
   return (
     <main className="min-h-screen bg-[#f5f6f8] text-slate-800">
+      {toast && (
+        <Toast
+          message={toast.message}
+          type={toast.type}
+          onClose={() => setToast(null)}
+        />
+      )}
+
       {/* Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
         <div className="flex h-[76px] items-center gap-3 border-b border-slate-100 px-6">
@@ -1146,342 +1276,10 @@ export default function DashboardWorkspace({
 
           {/* Tasks */}
           {section === 'Công việc' && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-bold text-slate-900">
-                    Quản lý công việc
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Theo dõi và phân công công việc
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  className={`${buttonClass} cursor-pointer`}
-                  onClick={() => {
-                    if (workers.length === 0) {
-                      alert('Vui lòng thêm người lao động trước.');
-                      return;
-                    }
-                    closeTaskForm();
-                    setShowTaskForm(true);
-                  }}
-                >
-                  + Tạo công việc
-                </button>
-              </div>
-
-
-              {/* Bộ lọc công việc */}
-              <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-
-                  {/* Tìm kiếm theo tên hoặc mã công việc */}
-                  <input
-                    className={inputClass}
-                    placeholder="Tìm theo tên hoặc mã..."
-                    value={search}
-                    onChange={(e) => {
-                      setSearch(e.target.value);
-                      setCurrentPage(1);
-                    }}
-                  />
-
-                  {/* Lọc trạng thái */}
-                  <select
-                    className={`${inputClass} cursor-pointer`}
-                    value={filterStatus}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                  >
-                    <option value="">Tất cả trạng thái</option>
-                    <option value="Chờ xử lý">Chờ xử lý</option>
-                    <option value="Đang thực hiện">Đang thực hiện</option>
-                    <option value="Đã từ chối">Đã từ chối</option>
-                    <option value="Đã hoàn thành">Đã hoàn thành</option>
-                  </select>
-
-                  {/* Lọc thời gian */}
-                  <select
-                    className={`${inputClass} cursor-pointer`}
-                    value={filterTime}
-                    onChange={(e) => setFilterTime(e.target.value)}
-                  >
-                    <option value="">Tất cả thời gian</option>
-                    <option value="OVERDUE">Đã quá hạn</option>
-                    <option value="TODAY">Hạn hôm nay</option>
-                    <option value="NEXT_7_DAYS">Hạn trong 7 ngày tới</option>
-                  </select>
-
-                  {/* Lọc loại dịch vụ */}
-                  <select
-                    className={`${inputClass} cursor-pointer`}
-                    value={filterService}
-                    onChange={(e) => setFilterService(e.target.value)}
-                  >
-                    <option value="">Tất cả loại dịch vụ</option>
-                    {Array.from(new Set(tasks.map((task) => task.type))).map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </select>
-
-                  {/* Lọc người phụ trách */}
-                  <select
-                    className={`${inputClass} cursor-pointer`}
-                    value={filterWorker}
-                    onChange={(e) => setFilterWorker(e.target.value)}
-                  >
-                    <option value="">Tất cả người phụ trách</option>
-                    {Array.from(
-                      new Set(
-                        tasks
-                          .filter((task) => task.workerId)
-                          .map((task) => task.workerId),
-                      ),
-                    ).map((workerId) => {
-                      const worker = workers.find((item) => item.id === workerId);
-
-                      return (
-                        <option key={workerId} value={workerId}>
-                          {worker?.name || tasks.find((task) => task.workerId === workerId)?.worker}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-slate-500">
-                    Tìm thấy {filteredTasks.length} công việc
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearch('');
-                      setFilterStatus('');
-                      setFilterTime('');
-                      setFilterService('');
-                      setFilterWorker('');
-                      setCurrentPage(1);
-                    }}
-                    className="text-sm font-medium text-slate-500 transition hover:text-red-600 cursor-pointer"
-                  >
-                    Xóa bộ lọc
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-5 space-y-3">
-                {loadingTasks ? (
-                  <p className="py-5 text-center text-sm text-slate-500">
-                    Đang tải danh sách công việc...
-                  </p>
-                ) : taskError ? (
-                  <p className="py-5 text-center text-sm text-red-500">
-                    {taskError}
-                  </p>
-                ) : filteredTasks.length === 0 ? (
-                  <EmptyState
-                    message={
-                      search.trim()
-                        ? 'Không có công việc nào được tìm thấy'
-                        : 'Chưa có công việc nào'
-                    }
-                  />
-                ) : (
-                  paginatedTasks.map((task) => {
-                    const canEdit =
-                      task.status === 'Chờ xử lý' ||
-                      task.status === 'Đã từ chối';
-
-                    const canTransfer = task.status === 'Đang thực hiện';
-
-                    const statusClass =
-                      task.status === 'Chờ xử lý'
-                        ? 'bg-amber-100 text-amber-700'
-                        : task.status === 'Đang thực hiện'
-                          ? 'bg-blue-100 text-blue-700'
-                          : task.status === 'Đã từ chối'
-                            ? 'bg-red-100 text-red-700'
-                            : 'bg-emerald-100 text-emerald-700';
-
-                    return (
-                      <div
-                        key={task.id}
-                        className="rounded-lg border border-slate-200 p-4"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <p className="text-xs font-medium text-slate-400">
-                              {task.code}
-                            </p>
-
-                            <h4 className="mt-1 font-semibold text-slate-900">
-                              {task.title}
-                            </h4>
-
-                            <p className="mt-1 text-sm text-slate-500">
-                              {task.type} · {task.worker}
-                            </p>
-
-                            <p className="mt-1 text-xs text-slate-400">
-                              Hạn hoàn thành:{' '}
-                              {task.dueDate
-                                ? new Date(task.dueDate).toLocaleDateString('vi-VN')
-                                : 'Chưa có'}
-                            </p>
-                          </div>
-
-                          <span
-                            className={`rounded-full px-3 py-1 text-xs font-medium ${statusClass}`}
-                          >
-                            {task.status}
-                          </span>
-                        </div>
-
-                        {/* Lý do từ chối */}
-                        {task.status === 'Đã từ chối' && (
-                          <div className="mt-4 rounded-lg border border-red-100 bg-red-50 p-3">
-                            <p className="text-xs font-semibold text-red-700">
-                              Lý do người lao động từ chối
-                            </p>
-
-                            {task.feedbacks.length > 0 ? (
-                              task.feedbacks.map((feedback) => (
-                                <div key={feedback.id} className="mt-2">
-                                  <p className="text-sm font-medium text-red-700">
-                                    {feedback.reason}
-                                  </p>
-
-                                  {feedback.content && (
-                                    <p className="mt-1 text-sm text-red-600">
-                                      {feedback.content}
-                                    </p>
-                                  )}
-                                </div>
-                              ))
-                            ) : (
-                              <p className="mt-1 text-sm text-red-600">
-                                Người lao động chưa cung cấp lý do từ chối.
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Thao tác */}
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          {canEdit && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openEditTask(task)}
-                                className={`${secondaryButtonClass} cursor-pointer`}
-                              >
-                                {task.status === 'Đã từ chối'
-                                  ? 'Sửa / Giao lại'
-                                  : 'Sửa'}
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => deleteTask(task.id)}
-                                className="rounded-lg border border-red-200 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 cursor-pointer"
-                              >
-                                Xóa
-                              </button>
-                            </>
-                          )}
-
-                          {canTransfer && (
-                            <button
-                              type="button"
-                              onClick={() => openEditTask(task)}
-                              className={`${secondaryButtonClass} cursor-pointer`}
-                            >
-                              Điều chuyển người phụ trách
-                            </button>
-                          )}
-
-                          {task.status === 'Đã hoàn thành' && (
-                            <span className="text-xs font-medium text-emerald-700">
-                              Công việc đã hoàn thành · Chỉ xem
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-              {filteredTasks.length > 0 && totalPages > 1 && (
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-                  <p className="text-sm text-slate-500">
-                    Hiển thị{' '}
-                    <span className="font-medium text-slate-700">
-                      {(currentPage - 1) * pageSize + 1}
-                    </span>
-                    {' - '}
-                    <span className="font-medium text-slate-700">
-                      {Math.min(currentPage * pageSize, filteredTasks.length)}
-                    </span>
-                    {' / '}
-                    <span className="font-medium text-slate-700">
-                      {filteredTasks.length}
-                    </span>
-                    {' công việc'}
-                  </p>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={currentPage === 1}
-                      onClick={() => setCurrentPage((page) => page - 1)}
-                      className="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      Trước
-                    </button>
-
-                    {Array.from({ length: totalPages }, (_, index) => index + 1).map(
-                      (page) => (
-                        <button
-                          key={page}
-                          type="button"
-                          onClick={() => setCurrentPage(page)}
-                          className={`cursor-pointer rounded-lg px-3 py-2 text-sm font-medium ${currentPage === page
-                            ? 'bg-[#1E3A5F] text-white hover:bg-[#162C49]'
-                            : 'border border-slate-300 text-slate-700 hover:bg-slate-50'
-                            }`}
-                        >
-                          {page}
-                        </button>
-                      ),
-                    )}
-
-                    <button
-                      type="button"
-                      disabled={currentPage === totalPages}
-                      onClick={() => setCurrentPage((page) => page + 1)}
-                      className="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      Sau
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={exportTasks}
-                className={`${secondaryButtonClass} mt-5 cursor-pointer`}
-              >
-                Xuất CSV
-              </button>
-            </div>
+            <TaskWorkspace
+              workers={workers}
+              serviceTypes={serviceTypes}
+            />
           )}
 
           {/* Workers */}
@@ -1602,7 +1400,7 @@ export default function DashboardWorkspace({
               />
             )}
 
-          {/* Activities */}
+          {/* Activities
           {section === 'Văn hóa & hoạt động' && (
             <div className="rounded-xl border border-slate-200 bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1650,121 +1448,16 @@ export default function DashboardWorkspace({
                 )}
               </div>
             </div>
-          )}
+          )} */}
 
           {/* Income and expense */}
-          {section === 'Thu chi' && (
-            <div className="space-y-5">
-              <div className="grid gap-4 sm:grid-cols-3">
-                {[
-                  { label: 'Tổng thu', value: income },
-                  { label: 'Tổng chi', value: expense },
-                  { label: 'Số dư', value: income - expense },
-                ].map((item) => (
-                  <div
-                    key={item.label}
-                    className="rounded-xl border border-slate-200 bg-white p-5"
-                  >
-                    <p className="text-sm text-slate-500">{item.label}</p>
-                    <p className="mt-3 text-xl font-bold text-slate-900">
-                      {money(item.value)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid gap-5 xl:grid-cols-2">
-                <form
-                  onSubmit={saveTransaction}
-                  className="rounded-xl border border-slate-200 bg-white p-5"
-                >
-                  <h3 className="font-bold text-slate-900">
-                    Ghi nhận giao dịch
-                  </h3>
-
-                  <label className="mt-5 block text-sm font-medium">
-                    Loại giao dịch
-                  </label>
-                  <select
-                    className={`${inputClass} mt-1.5`}
-                    value={transactionType}
-                    onChange={(e) =>
-                      setTransactionType(e.target.value as 'Thu' | 'Chi')
-                    }
-                  >
-                    <option value="Thu">Thu</option>
-                    <option value="Chi">Chi</option>
-                  </select>
-
-                  <label className="mt-4 block text-sm font-medium">
-                    Số tiền (VND)
-                  </label>
-                  <input
-                    className={`${inputClass} mt-1.5`}
-                    type="number"
-                    min="1"
-                    required
-                    value={transactionAmount}
-                    onChange={(e) => setTransactionAmount(e.target.value)}
-                    placeholder="Nhập số tiền"
-                  />
-
-                  <label className="mt-4 block text-sm font-medium">
-                    Nội dung
-                  </label>
-                  <input
-                    className={`${inputClass} mt-1.5`}
-                    required
-                    value={transactionNote}
-                    onChange={(e) => setTransactionNote(e.target.value)}
-                    placeholder="Nhập nội dung giao dịch"
-                  />
-
-                  <button type="submit" className={`${buttonClass} mt-5 w-full cursor-pointer`}>
-                    Lưu giao dịch
-                  </button>
-                </form>
-
-                <div className="rounded-xl border border-slate-200 bg-white p-5">
-                  <h3 className="font-bold text-slate-900">
-                    Lịch sử giao dịch
-                  </h3>
-
-                  <div className="mt-5 space-y-3">
-                    {transactions.length === 0 ? (
-                      <EmptyState message="Chưa có giao dịch nào" />
-                    ) : (
-                      transactions.map((transaction) => (
-                        <div
-                          key={transaction.id}
-                          className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-3"
-                        >
-                          <div>
-                            <p className="text-sm font-medium">
-                              {transaction.note}
-                            </p>
-                            <p className="mt-1 text-xs text-slate-500">
-                              {transaction.type}
-                            </p>
-                          </div>
-
-                          <p
-                            className={`text-sm font-semibold ${transaction.type === 'Thu'
-                              ? 'text-emerald-700'
-                              : 'text-red-600'
-                              }`}
-                          >
-                            {transaction.type === 'Thu' ? '+' : '-'}
-                            {money(transaction.amount)}
-                          </p>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+          {section === 'Thu chi' &&
+            ['ADMIN', 'ACCOUNTANT'].includes(role) && (
+              <TaskPaymentWorkspace
+                email={email}
+                logoutButton={logoutButton}
+              />
+            )}
 
           {/* Public services */}
           {section === 'Dịch vụ công' && (
@@ -2139,7 +1832,7 @@ export default function DashboardWorkspace({
         </div>
       )}
 
-      {/* Activity form */}
+      {/* Activity form
       {showActivityForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
           <form
@@ -2178,7 +1871,8 @@ export default function DashboardWorkspace({
             </div>
           </form>
         </div>
-      )}
+      )} */}
     </main>
   );
 }
+
