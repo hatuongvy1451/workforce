@@ -11,6 +11,8 @@ import { WorkerModule } from './modules/worker.module';
 import { ServiceTypeModule } from './modules/service-type.module';
 import { SubscriptionInvoiceModule } from './modules/subscription-invoice.module';
 import { SubscriptionModule } from './modules/subscription.module';
+import { TaskPaymentModule } from './modules/task-payment.module';
+import { ExpenseTransactionModule } from './modules/expense-transaction.module';
 import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
@@ -30,6 +32,8 @@ import { ScheduleModule } from '@nestjs/schedule';
     ServiceTypeModule,
     SubscriptionInvoiceModule,
     SubscriptionModule,
+    TaskPaymentModule,
+    ExpenseTransactionModule,
   ],
 })
 export class AppModule {}

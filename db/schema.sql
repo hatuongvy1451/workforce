@@ -282,6 +282,93 @@ CREATE INDEX idx_subscription_invoice_reminders_invoice
 ON subscription_invoice_reminders(invoice_id);
 
 -- =====================================================
+-- 17. TASK PAYMENT TRANSACTIONS
+-- Khoản thu từ các công việc + thu định kỳ hóa đơn của doanh nghiệp
+-- =====================================================
+CREATE TABLE task_payment_transactions (
+    id BIGSERIAL PRIMARY KEY,
+
+    task_id BIGINT NOT NULL
+        REFERENCES tasks(id),
+
+    amount NUMERIC(18, 0) NOT NULL
+        CHECK (amount > 0),
+
+    payer_name TEXT,
+    payer_reference TEXT,
+
+    payment_method TEXT
+        CHECK (
+            payment_method IS NULL
+            OR payment_method IN ('CASH', 'BANK_TRANSFER', 'OTHER')
+        ),
+
+    transaction_code TEXT,
+    note TEXT,
+
+    paid_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_by BIGINT REFERENCES users(id),
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_task_payment_transactions_task
+ON task_payment_transactions(task_id);
+
+CREATE INDEX idx_task_payment_transactions_paid_at
+ON task_payment_transactions(paid_at);
+
+-- =====================================================
+-- 18. EXPENSE TRANSACTIONS
+-- Khoản chi từ các công việc + phát sinh
+-- =====================================================
+CREATE TABLE expense_transactions (
+    id BIGSERIAL PRIMARY KEY,
+
+    task_id BIGINT NOT NULL
+        REFERENCES tasks(id),
+
+    code TEXT UNIQUE NOT NULL,
+
+    category TEXT NOT NULL
+        CHECK (
+            category IN (
+                'MATERIAL',
+                'LABOR',
+                'TRANSPORT',
+                'EQUIPMENT',
+                'OTHER'
+            )
+        ),
+
+    title TEXT NOT NULL,
+    amount NUMERIC(18, 0) NOT NULL
+        CHECK (amount > 0),
+
+    payment_method TEXT
+        CHECK (
+            payment_method IS NULL
+            OR payment_method IN ('CASH', 'BANK_TRANSFER', 'OTHER')
+        ),
+
+    transaction_code TEXT,
+    note TEXT,
+
+    paid_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_by BIGINT REFERENCES users(id),
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    deleted_at TIMESTAMPTZ
+);
+
+CREATE INDEX idx_expense_transactions_task
+ON expense_transactions(task_id);
+
+CREATE INDEX idx_expense_transactions_paid_at
+ON expense_transactions(paid_at);
+
+-- =====================================================
 -- SAMPLE DATA
 -- =====================================================
 
@@ -615,6 +702,9 @@ SELECT setval(
     COALESCE((SELECT MAX(id) FROM subscription_invoice_reminders), 1),
     (SELECT MAX(id) IS NOT NULL FROM subscription_invoice_reminders)
 );
+SELECT setval(pg_get_serial_sequence('task_payment_transactions', 'id'), (SELECT MAX(id) FROM task_payment_transactions));
+SELECT setval(pg_get_serial_sequence('expense_transactions', 'id'), (SELECT MAX(id) FROM expense_transactions));
+
 COMMIT;
 
 -- =====================================================

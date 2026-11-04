@@ -124,7 +124,8 @@ export class SubscriptionInvoiceService {
       );
     }
 
-    return this.dataSource.transaction(async (manager) => {
+    // Lưu giao dịch và cập nhật hóa đơn trong transaction
+    const result = await this.dataSource.transaction(async (manager) => {
       const invoice = await manager
         .getRepository(SubscriptionInvoice)
         .createQueryBuilder('invoice')
@@ -176,6 +177,44 @@ export class SubscriptionInvoiceService {
         transaction,
       };
     });
+
+    // Gửi email sau khi transaction DB đã commit
+    if (dto.paymentMethod === 'BANK_TRANSFER') {
+      try {
+        const invoiceWithRelations = await this.dataSource
+          .getRepository(SubscriptionInvoice)
+          .findOne({
+            where: { id: invoiceId },
+            relations: {
+              subscription: {
+                company: true,
+              },
+            },
+          });
+
+        const company = invoiceWithRelations?.subscription?.company;
+        const companyEmail = company?.email;
+
+        if (companyEmail && company) {
+          await this.mailService.sendBankTransferConfirmed(
+            companyEmail,
+            `#${result.invoice.id}`,
+            company.name,
+            result.transaction.amount,
+            result.transaction.paidAt,
+            result.transaction.transactionCode ?? undefined,
+          );
+        }
+      } catch (error) {
+        // Không rollback giao dịch đã lưu chỉ vì gửi email thất bại
+        console.error(
+          'Gửi email xác nhận thanh toán chuyển khoản thất bại:',
+          error,
+        );
+      }
+    }
+
+    return result;
   }
 
   // Lịch sử giao dịch của một khoản phí

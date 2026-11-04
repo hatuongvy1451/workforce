@@ -343,4 +343,81 @@ export class MailService {
             return entities[char];
         });
     }
+
+    async sendBankTransferConfirmed(
+        to: string,
+        invoiceCode: string,
+        companyName: string,
+        amount: string | number,
+        paidAt: Date | string,
+        transactionCode?: string,
+    ): Promise<void> {
+        const formatCurrency = (value: string | number): string =>
+            new Intl.NumberFormat('vi-VN', {
+                style: 'currency',
+                currency: 'VND',
+                maximumFractionDigits: 0,
+            }).format(Number(value));
+
+        const formatDate = (value: Date | string): string =>
+            new Date(value).toLocaleString('vi-VN', {
+                timeZone: 'Asia/Ho_Chi_Minh',
+            });
+
+        await this.sendMail(
+            to,
+            `Xác nhận thanh toán hóa đơn ${invoiceCode} - WorkSpace`,
+            `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; color: #333;">
+                <h2 style="color: #16a34a;">Xác nhận thanh toán thành công</h2>
+
+                <p>
+                    Xin chào <strong>${this.escapeHtml(companyName)}</strong>,
+                </p>
+
+                <p>
+                    Kế toán đã xác nhận nhận được khoản thanh toán chuyển khoản
+                    của quý doanh nghiệp. Thông tin thanh toán như sau:
+                </p>
+
+                <div style="padding: 16px; background: #f8fafc; border-radius: 8px;">
+                    <p>
+                        <strong>Mã hóa đơn:</strong>
+                        ${this.escapeHtml(invoiceCode)}
+                    </p>
+
+                    <p>
+                        <strong>Số tiền đã xác nhận:</strong>
+                        <span style="color: #16a34a; font-weight: bold;">
+                            ${formatCurrency(amount)}
+                        </span>
+                    </p>
+
+                    <p>
+                        <strong>Thời gian xác nhận:</strong>
+                        ${formatDate(paidAt)}
+                    </p>
+
+                    ${transactionCode
+                ? `
+                                <p>
+                                    <strong>Mã giao dịch:</strong>
+                                    ${this.escapeHtml(transactionCode)}
+                                </p>
+                            `
+                : ''
+            }
+                <p>
+                    Quý doanh nghiệp vui lòng lưu lại email này để đối chiếu
+                    khi cần thiết.
+                </p>
+
+                <p>
+                    Trân trọng,<br>
+                    Hệ thống quản lý công việc
+                </p>
+            </div>
+        `,
+        );
+    }
 }
