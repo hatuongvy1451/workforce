@@ -119,6 +119,7 @@ export default function SubscriptionInvoice(
     };
 
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
     const [loadingSubscriptions, setLoadingSubscriptions] = useState(false);
     const [error, setError] = useState('');
 
@@ -276,7 +277,12 @@ export default function SubscriptionInvoice(
     // =========================
     const fetchInvoices = useCallback(async (targetPage = 1) => {
         try {
-            setLoading(true);
+            if (invoices.length === 0) {
+                setLoading(true);
+            } else {
+                setRefreshing(true);
+            }
+
             setError('');
 
             const params = new URLSearchParams({
@@ -338,6 +344,7 @@ export default function SubscriptionInvoice(
             setTotalPages(0);
         } finally {
             setLoading(false);
+            setRefreshing(false);
         }
     }, [
         limit,
@@ -1026,7 +1033,7 @@ export default function SubscriptionInvoice(
             </div>
 
             {/* Invoice table */}
-            {loading ? (
+            {loading && invoices.length === 0 ? (
                 <p className="py-8 text-center text-sm text-slate-500">
                     Đang tải danh sách hóa đơn...
                 </p>
@@ -1039,6 +1046,12 @@ export default function SubscriptionInvoice(
             ) : (
                 <>
                     <div className="overflow-x-auto">
+                        {refreshing && (
+                            <p className="mb-2 text-xs text-slate-400">
+                                Đang cập nhật dữ liệu...
+                            </p>
+                        )}
+
                         <table className="w-full min-w-[1050px] text-left text-sm">
                             <thead className="bg-slate-50 text-xs text-slate-500">
                                 <tr>
