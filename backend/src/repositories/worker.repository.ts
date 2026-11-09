@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { Worker } from '../entities/worker.entity';
+import { Skill } from '../entities/skill.entity';
 
 @Injectable()
 export class WorkerRepository {
@@ -67,7 +68,22 @@ export class WorkerRepository {
 
   // Tạo người lao động
   async create(data: Partial<Worker>): Promise<Worker> {
-    const worker = this.repository.create(data);
+    const lastWorker = await this.repository
+      .createQueryBuilder('worker')
+      .orderBy('worker.code', 'DESC')
+      .getOne();
+
+    const lastNumber = lastWorker
+      ? Number(lastWorker.code.substring(1))
+      : 0;
+
+    const nextCode = `W${String(lastNumber + 1).padStart(3, '0')}`;
+
+    const worker = this.repository.create({
+      ...data,
+      code: nextCode,
+    });
+
     return this.repository.save(worker);
   }
 
@@ -75,9 +91,25 @@ export class WorkerRepository {
   async update(
     id: string,
     data: Partial<Worker>,
+    skills?: Skill[],
   ): Promise<Worker | null> {
-    await this.repository.update(id, data);
-    return this.findById(id);
+    const worker = await this.repository.findOne({
+      where: { id },
+      relations: { skills: true },
+    });
+
+    if (!worker) {
+      return null;
+    }
+
+    Object.assign(worker, data);
+
+    // Chỉ thay đổi chuyên môn khi có truyền skillIds
+    if (skills !== undefined) {
+      worker.skills = skills;
+    }
+
+    return this.repository.save(worker);
   }
 
   // Xóa mềm người lao động

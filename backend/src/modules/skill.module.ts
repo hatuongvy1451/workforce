@@ -12,6 +12,6 @@ import { SkillController } from '../controllers/skill.controller';
     ],
     controllers: [SkillController],
     providers: [SkillRepository, SkillService],
-    exports: [SkillService],
+    exports: [SkillRepository],
 })
 export class SkillModule { }

@@ -3,13 +3,15 @@ import {
     Get,
     Param,
     Query,
-    ParseIntPipe,
 } from '@nestjs/common';
 
 import { SubscriptionService } from '../services/subscription.service';
 
 import { Subscription } from '../entities/subscription.entity';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Subscriptions - Đăng ký dịch vụ')
+@ApiBearerAuth()
 @Controller('subscriptions')
 export class SubscriptionController {
     constructor(

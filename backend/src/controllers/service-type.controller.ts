@@ -15,7 +15,7 @@ import {
 
 import { ServiceTypeService } from '../services/service-type.service';
 
-@ApiTags('Service Types')
+@ApiTags('Service Types - Loại dịch vụ')
 @Controller('service-types')
 export class ServiceTypeController {
   constructor(

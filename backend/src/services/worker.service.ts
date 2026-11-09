@@ -6,14 +6,21 @@ import {
 } from '@nestjs/common';
 
 import { WorkerRepository } from '../repositories/worker.repository';
+import { SkillRepository } from '../repositories/skill.repository';
 import { Worker } from '../entities/worker.entity';
+import { Skill } from '../entities/skill.entity';
 import { CreateWorkerDto } from '../dto/worker/create-worker.dto';
 import { UpdateWorkerDto } from '../dto/worker/update-worker.dto';
+import { UserService } from './user.service';
+import { Role } from '../common/enums/role.enum';
+import { In } from 'typeorm';
 
 @Injectable()
 export class WorkerService {
   constructor(
     private readonly workerRepository: WorkerRepository,
+    private readonly skillRepository: SkillRepository,
+    private readonly userService: UserService,
   ) { }
 
   // Lấy danh sách người lao động
@@ -47,69 +54,71 @@ export class WorkerService {
     return worker;
   }
 
-  // Tạo người lao động
+  // Tạo người lao động và tài khoản đăng nhập
   async create(data: CreateWorkerDto): Promise<Worker> {
-    // Kiểm tra dữ liệu bắt buộc
-    if (!data.code?.trim()) {
-      throw new BadRequestException(
-        'Mã người lao động không được để trống',
-      );
-    }
-
+    // 1. Kiểm tra họ tên
     if (!data.fullName?.trim()) {
-      throw new BadRequestException(
-        'Họ tên không được để trống',
-      );
+      throw new BadRequestException('Họ tên không được để trống');
     }
 
+    // 2. Kiểm tra số điện thoại
     if (!data.phone?.trim()) {
-      throw new BadRequestException(
-        'Số điện thoại không được để trống',
-      );
+      throw new BadRequestException('Số điện thoại không được để trống');
     }
 
-    // Kiểm tra mã người lao động
-    const existingCode = await this.workerRepository.findByCode(
-      data.code.trim(),
-    );
+    const phone = data.phone.trim();
 
-    if (existingCode) {
-      throw new ConflictException(
-        'Mã người lao động đã tồn tại',
-      );
-    }
-
-    // Kiểm tra số điện thoại
-    const existingPhone = await this.workerRepository.findByPhone(
-      data.phone.trim(),
-    );
+    const existingPhone =
+      await this.workerRepository.findByPhone(phone);
 
     if (existingPhone) {
+      throw new ConflictException('Số điện thoại đã được sử dụng');
+    }
+
+    // 3. Kiểm tra email
+    const email = data.email.trim().toLowerCase();
+
+    const existingUser = await this.userService.findByEmail(email);
+
+    if (existingUser) {
+      throw new ConflictException('Email đã tồn tại');
+    }
+
+    // 4. Kiểm tra chuyên môn
+    const skillIds = data.skillIds || [];
+    const skills = await this.skillRepository.findByIds(skillIds);
+
+    if (skills.length !== skillIds.length) {
+      throw new BadRequestException(
+        'Một hoặc nhiều chuyên môn không tồn tại.',
+      );
+    }
+
+    // 5. Tạo tài khoản đăng nhập
+    const user = await this.userService.create({
+      email,
+      password: data.password,
+      role: Role.WORKER,
+    });
+
+    // 6. Kiểm tra tài khoản đã được liên kết với người lao động khác
+    const existingWorker =
+      await this.workerRepository.findByUserId(user.id);
+
+    if (existingWorker) {
       throw new ConflictException(
-        'Số điện thoại đã được sử dụng',
+        'Tài khoản này đã được liên kết với người lao động khác',
       );
     }
 
-    // Kiểm tra tài khoản liên kết
-    if (data.userId) {
-      const existingUser = await this.workerRepository.findByUserId(
-        data.userId,
-      );
-
-      if (existingUser) {
-        throw new ConflictException(
-          'Tài khoản này đã được liên kết với người lao động khác',
-        );
-      }
-    }
-
+    // 7. Tạo hồ sơ và liên kết chuyên môn
     return this.workerRepository.create({
-      code: data.code.trim(),
-      userId: data.userId ?? null,
+      userId: user.id,
       fullName: data.fullName.trim(),
-      phone: data.phone.trim(),
+      phone,
       area: data.area?.trim() || null,
-      status: data.status ?? 'ACTIVE',
+      status: 'ACTIVE',
+      skills,
     });
   }
 
@@ -132,11 +141,18 @@ export class WorkerService {
       );
     }
 
-    // Kiểm tra số điện thoại nếu có thay đổi
+    // Kiểm tra số điện thoại
     if (
       updateData.phone !== undefined &&
-      updateData.phone !== ''
+      !updateData.phone.trim()
     ) {
+      throw new BadRequestException(
+        'Số điện thoại không được để trống',
+      );
+    }
+
+    // Kiểm tra số điện thoại trùng
+    if (updateData.phone !== undefined) {
       const existingPhone =
         await this.workerRepository.findByPhone(
           updateData.phone.trim(),
@@ -149,15 +165,37 @@ export class WorkerService {
       }
     }
 
-    const updatedWorker = await this.workerRepository.update(
-      id,
-      {
-        ...updateData,
-        fullName: updateData.fullName?.trim(),
-        phone: updateData.phone?.trim(),
-        area: updateData.area?.trim() || null,
-      },
-    );
+    // Kiểm tra và lấy chuyên môn
+    let skills: Skill[] | undefined;
+
+    if (updateData.skillIds !== undefined) {
+      skills = await this.skillRepository.findByIds(
+        updateData.skillIds,
+      );
+
+      if (skills.length !== updateData.skillIds.length) {
+        throw new BadRequestException(
+          'Một hoặc nhiều chuyên môn không tồn tại.',
+        );
+      }
+    }
+
+    // Cập nhật thông tin và chuyên môn
+    const updatedWorker =
+      await this.workerRepository.update(
+        id,
+        {
+          fullName: updateData.fullName?.trim(),
+          phone: updateData.phone?.trim(),
+          area:
+            updateData.area !== undefined &&
+              updateData.area !== null
+              ? updateData.area.trim() || null
+              : updateData.area,
+          status: updateData.status,
+        },
+        skills,
+      );
 
     if (!updatedWorker) {
       throw new NotFoundException(

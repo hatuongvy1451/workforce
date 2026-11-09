@@ -17,7 +17,10 @@ import { CreateSubscriptionInvoiceDto } from '../dto/subscription/create-subscri
 import { RecordPaymentDto } from '../dto/subscription/record-payment.dto';
 import { QuerySubscriptionInvoiceDto } from '../dto/subscription/query-subscription-invoice.dto';
 import { CreatePaymentQrDto } from '../dto/subscription/create-payment-qr.dto';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Subscription Invoices - Hóa đơn đăng ký dịch vụ')
+@ApiBearerAuth()
 @Controller('subscription-invoices')
 export class SubscriptionInvoiceController {
   constructor(

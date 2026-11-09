@@ -39,7 +39,7 @@ export class Worker {
     type: 'text',
     default: 'ACTIVE',
   })
-  status: string;
+  status: 'ACTIVE' | 'SUSPENDED';
 
   @Column({
     name: 'deleted_at',
