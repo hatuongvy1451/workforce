@@ -6,6 +6,8 @@ import type { FormEvent, ReactNode } from 'react';
 import SubscriptionInvoice from '@/components/subscription-invoice';
 import TaskPaymentWorkspace from '@/components/task-payment-workspace';
 import TaskWorkspace from '@/components/task-workspace';
+import ChangePasswordModal from '@/components/change-password-modal';
+import WorkerWorkspace from '@/components/worker-workspace';
 import Toast from '@/components/toast';
 
 type Status =
@@ -88,6 +90,9 @@ type ApiWorker = {
   code: string;
   userId: string | null;
   fullName: string;
+  user: {
+    email: string;
+  };
   phone: string;
   area: string | null;
   status: 'ACTIVE' | 'SUSPENDED';
@@ -103,6 +108,7 @@ type Worker = {
   id: string;
   code: string;
   name: string;
+  email: string;
   phone: string;
   area: string;
   status: 'ACTIVE' | 'SUSPENDED';
@@ -204,10 +210,11 @@ export default function DashboardWorkspace({
     type: 'success' | 'error';
   } | null>(null);
 
+  const [showChangePassword, setShowChangePassword] = useState(false);
+
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [loadingWorkers, setLoadingWorkers] = useState(false);
   const [workerError, setWorkerError] = useState('');
-  const [workerSkills, setWorkerSkills] = useState<string[]>([]);
 
   const [skills, setSkills] = useState<Skill[]>([]);
 
@@ -243,20 +250,7 @@ export default function DashboardWorkspace({
   const [taskLocation, setTaskLocation] = useState('');
   const [taskStartDate, setTaskStartDate] = useState('');
   const [taskPriority, setTaskPriority] = useState('NORMAL');
-
-  // Form người lao động
-  const [showWorkerForm, setShowWorkerForm] = useState(false);
-  const [workerCode, setWorkerCode] = useState('');
-  const [workerName, setWorkerName] = useState('');
-  const [workerArea, setWorkerArea] = useState('');
-  const [workerPhone, setWorkerPhone] = useState('');
-
-  // Form hoạt động
-  const [showActivityForm, setShowActivityForm] = useState(false);
-  const [activityName, setActivityName] = useState('');
-
   const [editingTask, setEditingTask] = useState<number | null>(null);
-  const [editingWorker, setEditingWorker] = useState<string | null>(null);
 
   const income = transactions
     .filter((t) => t.type === 'Thu')
@@ -285,10 +279,6 @@ export default function DashboardWorkspace({
       label: 'Doanh nghiệp & thanh toán',
       roles: ['ADMIN', 'ACCOUNTANT'],
     },
-    // {
-    //   label: 'Văn hóa & hoạt động',
-    //   roles: ['ADMIN'],
-    // },
     {
       label: 'Thu chi',
       roles: ['ADMIN', 'ACCOUNTANT'],
@@ -415,6 +405,7 @@ export default function DashboardWorkspace({
           id: item.id,
           code: item.code,
           name: item.fullName,
+          email: item.user?.email || '',
           phone: item.phone,
           area: item.area || 'Chưa xác định',
           status: item.status,
@@ -642,240 +633,6 @@ export default function DashboardWorkspace({
     setTaskDue('');
     setTaskPriority('NORMAL');
   }
-
-  // Hàm lưu người lao động
-  async function saveWorker(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-
-    if (!workerCode.trim() || !workerName.trim() || !workerPhone.trim()) {
-      return;
-    }
-
-    const isEditing = editingWorker !== null;
-
-    const payload = {
-      code: workerCode.trim(),
-      fullName: workerName.trim(),
-      phone: workerPhone.trim(),
-      area: workerArea.trim() || null,
-    };
-
-    try {
-      setWorkerError('');
-
-      const response = await fetch(
-        isEditing
-          ? `/api/workers/${editingWorker}`
-          : '/api/workers',
-        {
-          method: isEditing ? 'PATCH' : 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(
-            isEditing
-              ? {
-                fullName: payload.fullName,
-                phone: payload.phone,
-                area: payload.area,
-              }
-              : payload,
-          ),
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || 'Không thể lưu thông tin người lao động',
-        );
-      }
-
-      await fetchWorkers();
-
-      closeWorkerForm();
-    } catch (error) {
-      setWorkerError(
-        error instanceof Error
-          ? error.message
-          : 'Đã xảy ra lỗi khi lưu người lao động',
-      );
-    }
-  }
-
-  // Hàm xóa người lao động
-  async function deleteWorker(id: string) {
-    const confirmed = window.confirm(
-      'Bạn có chắc chắn muốn xóa người lao động này không?',
-    );
-
-    if (!confirmed) return;
-
-    try {
-      setWorkerError('');
-
-      const response = await fetch(`/api/workers/${id}`, {
-        method: 'DELETE',
-      });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || 'Không thể xóa người lao động',
-        );
-      }
-
-      // Tải lại danh sách sau khi xóa thành công
-      await fetchWorkers();
-    } catch (error) {
-      setWorkerError(
-        error instanceof Error
-          ? error.message
-          : 'Đã xảy ra lỗi khi xóa người lao động',
-      );
-    }
-  }
-
-  // Hàm mở form sửa người lao động
-  function openEditWorker(worker: Worker) {
-    setEditingWorker(worker.id);
-    setWorkerCode(worker.code);
-    setWorkerName(worker.name);
-    setWorkerArea(worker.area === 'Chưa xác định' ? '' : worker.area);
-    setWorkerPhone(worker.phone);
-    setWorkerSkills(worker.skillIds);
-
-    setShowWorkerForm(true);
-  }
-
-  // Hàm đóng form người lao động
-  function closeWorkerForm() {
-    setShowWorkerForm(false);
-    setEditingWorker(null);
-    setWorkerCode('');
-    setWorkerName('');
-    setWorkerArea('');
-    setWorkerPhone('');
-  }
-
-  // Hàm lưu hành động
-  // function saveActivity(e: FormEvent<HTMLFormElement>) {
-  //   e.preventDefault();
-
-  //   if (!activityName.trim()) return;
-
-  //   setActivities((old) => [...old, activityName.trim()]);
-  //   setActivityName('');
-  //   setShowActivityForm(false);
-  // }
-
-  // function saveTransaction(e: FormEvent<HTMLFormElement>) {
-  //   e.preventDefault();
-
-  //   const amount = Number(transactionAmount);
-
-  //   if (!amount || amount <= 0 || !transactionNote.trim()) return;
-
-  //   setTransactions((old) => [
-  //     {
-  //       id: Date.now(),
-  //       type: transactionType,
-  //       amount,
-  //       note: transactionNote.trim(),
-  //     },
-  //     ...old,
-  //   ]);
-
-  //   setTransactionAmount('');
-  //   setTransactionNote('');
-  // }
-
-  // Hàm xuất toàn bộ công việc ra CSV
-  // function exportTasks() {
-  //   const rows = [
-  //     [
-  //       'ID',
-  //       'Mã công việc',
-  //       'Tên công việc',
-  //       'Mô tả',
-  //       'Loại dịch vụ',
-  //       'Người phụ trách',
-  //       'ID người phụ trách',
-  //       'ID chuyên môn',
-  //       'Địa điểm',
-  //       'Ngày bắt đầu',
-  //       'Hạn hoàn thành',
-  //       'Mức độ ưu tiên',
-  //       'Trạng thái',
-  //     ],
-  //     ...tasks.map((task) => {
-  //       const priorityLabels: Record<string, string> = {
-  //         LOW: 'Thấp',
-  //         NORMAL: 'Bình thường',
-  //         HIGH: 'Cao',
-  //         URGENT: 'Khẩn cấp',
-  //       };
-
-  //       const formatDate = (date: string) => {
-  //         if (!date) return '';
-
-  //         const parsedDate = new Date(date);
-  //         if (Number.isNaN(parsedDate.getTime())) return date;
-
-  //         return new Intl.DateTimeFormat('vi-VN', {
-  //           day: '2-digit',
-  //           month: '2-digit',
-  //           year: 'numeric',
-  //           timeZone: 'UTC',
-  //         }).format(parsedDate);
-  //       };
-
-  //       return [
-  //         String(task.id),
-  //         task.code || '',
-  //         task.title || '',
-  //         task.description || '',
-  //         task.type || '',
-  //         task.worker || '',
-  //         task.workerId || '',
-  //         task.skillId !== null ? String(task.skillId) : '',
-  //         task.location || '',
-  //         formatDate(task.startDate),
-  //         formatDate(task.dueDate),
-  //         priorityLabels[task.priority] || task.priority || '',
-  //         task.status || '',
-  //       ];
-  //     }),
-  //   ];
-
-  //   const csv =
-  //     '\uFEFF' +
-  //     rows
-  //       .map((row) =>
-  //         row
-  //           .map((cell) => `"${String(cell).replaceAll('"', '""')}"`)
-  //           .join(','),
-  //       )
-  //       .join('\r\n');
-
-  //   const blob = new Blob([csv], {
-  //     type: 'text/csv;charset=utf-8;',
-  //   });
-
-  //   const url = URL.createObjectURL(blob);
-  //   const link = document.createElement('a');
-
-  //   link.href = url;
-  //   link.download = 'danh-sach-cong-viec.csv';
-
-  //   document.body.appendChild(link);
-  //   link.click();
-  //   document.body.removeChild(link);
-
-  //   URL.revokeObjectURL(url);
-  // }
 
   // Hàm lọc công việc
   const currentDate = new Date();
@@ -1147,7 +904,26 @@ export default function DashboardWorkspace({
             </p>
             <p className="mt-1 text-xs text-slate-500">{roleLabel}</p>
 
-            <div className="mt-3">{logoutButton}</div>
+            <div className="mt-3 space-y-2">
+              <button
+                type="button"
+                onClick={() => setShowChangePassword(true)}
+                className="
+                  inline-flex w-full items-center justify-center gap-2
+                  rounded-lg border border-slate-300
+                  bg-white px-4 py-2.5
+                  text-sm font-medium text-slate-700
+                  transition duration-200
+                  hover:border-yellow-200 hover:bg-yellow-50 hover:text-yellow-600
+                  focus:outline-none focus:ring-2 focus:ring-yellow-100
+                  cursor-pointer
+                "
+              >
+                Đổi mật khẩu
+              </button>
+
+              {logoutButton}
+            </div>
           </div>
         </div>
       </aside>
@@ -1284,112 +1060,13 @@ export default function DashboardWorkspace({
 
           {/* Workers */}
           {section === 'Người lao động' && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-bold text-slate-900">
-                    Quản lý người lao động
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Thêm và quản lý hồ sơ người lao động.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  className={`${buttonClass} cursor-pointer`}
-                  onClick={() => {
-                    closeWorkerForm();
-                    setShowWorkerForm(true);
-                  }}
-                >
-                  + Thêm người lao động
-                </button>
-              </div>
-
-              <input
-                className={`${inputClass} mt-5`}
-                placeholder="Tìm kiếm người lao động..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-
-              <div className="mt-5 overflow-x-auto">
-                <table className="w-full min-w-[600px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs text-slate-500">
-                    <tr>
-                      <th className="p-3">ID</th>
-                      <th className="p-3">Mã số</th>
-                      <th className="p-3">Họ và tên</th>
-                      <th className="p-3">Chuyên môn</th>
-                      <th className="p-3">Số điện thoại</th>
-                      <th className="p-3">Khu vực</th>
-                      <th className="p-3">Trạng thái</th>
-                      <th className="p-3">Thao tác</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {loadingWorkers ? (
-                      <tr>
-                        <td colSpan={8} className="py-5 text-center text-sm text-slate-500">
-                          Đang tải danh sách người lao động...
-                        </td>
-                      </tr>
-                    ) : workerError ? (
-                      <tr>
-                        <td colSpan={8} className="py-5 text-center text-sm text-red-500">
-                          {workerError}
-                        </td>
-                      </tr>
-                    ) : filteredWorkers.length === 0 ? (
-                      <tr>
-                        <td colSpan={8} className="p-5 text-center text-slate-400">
-                          Chưa có người lao động nào.
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredWorkers.map((worker) => (
-                        <tr key={worker.id} className="border-b border-slate-100">
-                          <td className="p-3 font-medium">{worker.id}</td>
-                          <td className="p-3">{worker.code}</td>
-                          <td className="p-3">{worker.name}</td>
-                          <td className="p-3">
-                            {worker.skills.length > 0
-                              ? worker.skills.join(', ')
-                              : 'Chưa xác định'}
-                          </td>
-                          <td className="p-3">{worker.phone || '-'}</td>
-                          <td className="p-3">{worker.area || '-'}</td>
-                          <td className="p-3">
-                            {worker.status === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm ngưng'}
-                          </td>
-                          <td className="p-3">
-                            <div className="flex gap-3">
-                              <button
-                                type="button"
-                                onClick={() => openEditWorker(worker)}
-                                className="text-[#172b4d] hover:underline cursor-pointer"
-                              >
-                                Sửa
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => deleteWorker(worker.id)}
-                                className="text-red-600 hover:underline cursor-pointer"
-                              >
-                                Xóa
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <WorkerWorkspace
+              workers={workers}
+              skills={skills}
+              loading={loadingWorkers}
+              error={workerError}
+              onRefresh={fetchWorkers}
+            />
           )}
 
           {section === 'Doanh nghiệp & thanh toán' &&
@@ -1399,56 +1076,6 @@ export default function DashboardWorkspace({
                 logoutButton={logoutButton}
               />
             )}
-
-          {/* Activities
-          {section === 'Văn hóa & hoạt động' && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-bold text-slate-900">
-                    Văn hóa & hoạt động
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Quản lý các hoạt động của doanh nghiệp.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  className={`${buttonClass} cursor-pointer`}
-                  onClick={() => setShowActivityForm(true)}
-                >
-                  + Thêm hoạt động
-                </button>
-              </div>
-
-              <div className="mt-5 space-y-3">
-                {activities.length === 0 ? (
-                  <EmptyState message="Chưa có hoạt động nào" />
-                ) : (
-                  activities.map((activity, index) => (
-                    <div
-                      key={`${activity}-${index}`}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-4"
-                    >
-                      <p className="text-sm font-medium">{activity}</p>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActivities((old) =>
-                            old.filter((_, i) => i !== index),
-                          )
-                        }
-                        className="text-sm text-red-600 hover:underline cursor-pointer"
-                      >
-                        Xóa
-                      </button>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )} */}
 
           {/* Income and expense */}
           {section === 'Thu chi' &&
@@ -1743,93 +1370,17 @@ export default function DashboardWorkspace({
         </div>
       )}
 
-      {/* Worker form */}
-      {showWorkerForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <form
-            onSubmit={saveWorker}
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
-          >
-            <h3 className="text-lg font-bold text-slate-900">
-              {editingWorker !== null
-                ? 'Chỉnh sửa hồ sơ'
-                : 'Thêm người lao động'}
-            </h3>
-
-            <label className="mt-5 block text-sm font-medium">
-              Họ và tên
-            </label>
-            <input
-              className={`${inputClass} mt-1.5`}
-              required
-              value={workerName}
-              onChange={(e) => setWorkerName(e.target.value)}
-              placeholder="Nhập họ và tên"
-            />
-
-            <label className="mt-4 block text-sm font-medium">
-              Chuyên môn
-            </label>
-
-            <details className="relative mt-1.5">
-              <summary className="flex h-10 w-full cursor-pointer items-center justify-between rounded-lg border border-slate-300 bg-white px-3 text-sm list-none">
-                {workerSkills.length > 0
-                  ? skills
-                    .filter((skill) => workerSkills.includes(String(skill.id)))
-                    .map((skill) => skill.name)
-                    .join(', ')
-                  : 'Chọn chuyên môn'}
-              </summary>
-
-              <div className="absolute z-20 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-                {skills.map((skill) => (
-                  <label
-                    key={skill.id}
-                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 hover:bg-slate-100"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={workerSkills.includes(String(skill.id))}
-                      onChange={(e) => {
-                        const id = String(skill.id);
-
-                        setWorkerSkills((prev) =>
-                          e.target.checked
-                            ? [...prev, id]
-                            : prev.filter((item) => item !== id),
-                        );
-                      }}
-                    />
-                    {skill.name}
-                  </label>
-                ))}
-              </div>
-            </details>
-
-            <label className="mt-4 block text-sm font-medium">
-              Số điện thoại
-            </label>
-            <input
-              className={`${inputClass} mt-1.5`}
-              value={workerPhone}
-              onChange={(e) => setWorkerPhone(e.target.value)}
-              placeholder="Nhập số điện thoại"
-            />
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={closeWorkerForm}
-                className={`${secondaryButtonClass} cursor-pointer`}
-              >
-                Hủy
-              </button>
-              <button type="submit" className={`${buttonClass} cursor-pointer`}>
-                Lưu hồ sơ
-              </button>
-            </div>
-          </form>
-        </div>
+      // Modal thay đổi mật khẩu
+      {showChangePassword && (
+        <ChangePasswordModal
+          onClose={() => setShowChangePassword(false)}
+          onSuccess={() =>
+            setToast({
+              message: 'Đổi mật khẩu thành công!',
+              type: 'success',
+            })
+          }
+        />
       )}
 
       {/* Activity form

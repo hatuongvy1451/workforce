@@ -512,7 +512,7 @@ export default function RegisterPage() {
                 disabled={loading}
                 className="flex w-full items-center justify-center rounded-lg bg-[#172b4d] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#243f69] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
               >
-                {loading ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
+                Tạo tài khoản
               </button>
             </form>
 

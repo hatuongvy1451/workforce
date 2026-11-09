@@ -448,7 +448,7 @@ export default function TaskPaymentWorkspace({
             disabled={saving}
             className={`${buttonClass} mt-5 w-full cursor-pointer`}
           >
-            {saving ? 'Đang lưu...' : 'Lưu giao dịch'}
+            Lưu giao dịch
           </button>
         </form>
 

@@ -35,7 +35,7 @@ export default function Toast({ message, type, onClose }: ToastProps) {
 
                 <button
                     onClick={onClose}
-                    className="text-slate-400 hover:text-slate-700"
+                    className="text-slate-400 hover:text-slate-700 cursor-pointer"
                 >
                     ✕
                 </button>

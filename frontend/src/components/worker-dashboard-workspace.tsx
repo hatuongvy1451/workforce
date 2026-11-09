@@ -893,7 +893,7 @@ export default function WorkerDashboardWorkspace({
                                                         disabled={isSubmittingPassword}
                                                         className="rounded-lg bg-[#172b47] px-4 py-2 text-sm font-medium text-white hover:bg-[#1e3a8a] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                                                     >
-                                                        {isSubmittingPassword ? 'Đang xử lý...' : 'Xác nhận'}
+                                                        Xác nhận
                                                     </button>
                                                 </div>
                                             </div>
@@ -1153,7 +1153,7 @@ export default function WorkerDashboardWorkspace({
                                                                 disabled={updatingTaskId === task.id}
                                                                 className="rounded-lg bg-[#172b47] px-4 py-2 text-sm font-medium text-white hover:bg-[#1e3a8a] cursor-pointer"
                                                             >
-                                                                {updatingTaskId === task.id ? 'Đang xử lý...' : 'Nhận việc'}
+                                                                Nhận việc
                                                             </button>
                                                             <button
                                                                 onClick={() => {
@@ -1174,7 +1174,7 @@ export default function WorkerDashboardWorkspace({
                                                             disabled={updatingTaskId === task.id}
                                                             className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 cursor-pointer"
                                                         >
-                                                            {updatingTaskId === task.id ? 'Đang xử lý...' : 'Báo hoàn thành'}
+                                                            Báo hoàn thành
                                                         </button>
                                                     )}
                                                 </div>
@@ -1446,7 +1446,7 @@ export default function WorkerDashboardWorkspace({
                                                 disabled={updatingTaskId === selectedTask.id}
                                                 className="rounded-lg bg-[#172b47] px-4 py-2 text-sm font-medium text-white hover:bg-[#1e3a8a] cursor-pointer"
                                             >
-                                                {updatingTaskId === selectedTask.id ? 'Đang xử lý...' : 'Nhận việc'}
+                                                Nhận việc
                                             </button>
                                         </>
                                     )}
@@ -1495,9 +1495,7 @@ export default function WorkerDashboardWorkspace({
                                         disabled={updatingTaskId === selectedTask.id}
                                         className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 cursor-pointer"
                                     >
-                                        {updatingTaskId === selectedTask.id
-                                            ? 'Đang xử lý...'
-                                            : 'Xác nhận từ chối'}
+                                        Xác nhận từ chối
                                     </button>
                                 </div>
                             </>

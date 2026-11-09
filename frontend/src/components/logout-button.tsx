@@ -27,7 +27,7 @@ export default function LogoutButton() {
       type="button"
       onClick={logout}
       className="
-        inline-flex items-center justify-center gap-2
+        inline-flex w-full items-center justify-center gap-2
         rounded-lg border border-slate-300
         bg-white px-4 py-2.5
         text-sm font-medium text-slate-700
