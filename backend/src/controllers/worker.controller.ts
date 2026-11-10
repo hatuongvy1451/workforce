@@ -23,6 +23,7 @@ import {
 import { WorkerService } from '../services/worker.service';
 import { CreateWorkerDto } from '../dto/worker/create-worker.dto';
 import { UpdateWorkerDto } from '../dto/worker/update-worker.dto';
+import { Public } from '../common/decorators/public.decorator';
 
 // // Điều chỉnh đường dẫn theo cấu trúc AuthModule của dự án
 // import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
@@ -125,6 +126,28 @@ export class WorkerController {
     description: 'Mã hoặc số điện thoại đã tồn tại',
   })
   create(@Body() data: CreateWorkerDto) {
+    return this.workerService.create(data);
+  }
+
+  // Đăng ký tài khoản người lao động
+  @Public()
+  @Post('register-worker')
+  @ApiOperation({
+    summary: 'Đăng ký tài khoản người lao động mới',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Đăng ký tài khoản người lao động thành công',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu không hợp lệ',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Mã hoặc số điện thoại đã tồn tại',
+  })
+  registerWorker(@Body() data: CreateWorkerDto) {
     return this.workerService.create(data);
   }
 
