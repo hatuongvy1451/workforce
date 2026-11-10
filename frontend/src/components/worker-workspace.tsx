@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Toast from '@/components/toast';
 import { passwordRules, isValidEmail } from '@/lib/validation';
 
@@ -95,6 +95,33 @@ export default function WorkerWorkspace({
             )
         );
     });
+
+    // Phân trang
+    const PAGE_SIZE = 10;
+
+    const [currentPage, setCurrentPage] = useState(1);
+
+    const totalPages = Math.ceil(filteredWorkers.length / PAGE_SIZE) || 1;
+
+    // Đảm bảo trang hiện tại không vượt quá tổng số trang
+    const page = Math.min(currentPage, totalPages);
+
+    const paginatedWorkers = filteredWorkers.slice(
+        (page - 1) * PAGE_SIZE,
+        page * PAGE_SIZE,
+    );
+
+    // Khi thay đổi bộ lọc, quay về trang đầu tiên
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [filters]);
+
+    // Khi xóa dữ liệu khiến tổng số trang giảm
+    useEffect(() => {
+        if (currentPage > totalPages) {
+            setCurrentPage(totalPages);
+        }
+    }, [currentPage, totalPages]);
 
     // Đóng và reset form
     function closeForm() {
@@ -437,7 +464,7 @@ export default function WorkerWorkspace({
                                     </td>
                                 </tr>
                             ) : (
-                                filteredWorkers.map((worker) => (
+                                paginatedWorkers.map((worker) => (
                                     <tr
                                         key={worker.id}
                                         className="border-b border-slate-100"
@@ -481,6 +508,69 @@ export default function WorkerWorkspace({
                             )}
                         </tbody>
                     </table>
+
+                    {/* Pagination */}
+                    {!loading && !error && filteredWorkers.length > 0 && totalPages > 1 && (
+                        <div className="mt-4 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-4 sm:flex-row">
+
+                            {/* Thông tin số lượng */}
+                            <p className="text-sm text-slate-500">
+                                Hiển thị{' '}
+                                <span className="font-medium text-slate-700">
+                                    {(page - 1) * PAGE_SIZE + 1}
+                                </span>
+                                {' - '}
+                                <span className="font-medium text-slate-700">
+                                    {Math.min(page * PAGE_SIZE, filteredWorkers.length)}
+                                </span>
+                                {' / '}
+                                <span className="font-medium text-slate-700">
+                                    {filteredWorkers.length}
+                                </span>
+                                {' người lao động'}
+                            </p>
+
+                            {/* Các nút chuyển trang */}
+                            <div className="flex items-center gap-1.5">
+
+                                <button
+                                    type="button"
+                                    onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                                    disabled={page === 1}
+                                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 transition hover:border-[#172b4d] hover:text-[#172b4d] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:text-slate-600"
+                                >
+                                    Trước
+                                </button>
+
+                                {Array.from({ length: totalPages }, (_, index) => index + 1).map(
+                                    (pageNumber) => (
+                                        <button
+                                            key={pageNumber}
+                                            type="button"
+                                            onClick={() => setCurrentPage(pageNumber)}
+                                            className={`h-9 min-w-9 rounded-lg px-3 text-sm font-medium transition cursor-pointer ${page === pageNumber
+                                                ? 'bg-[#172b4d] text-white'
+                                                : 'border border-slate-200 bg-white text-slate-600 hover:border-[#172b4d] hover:text-[#172b4d]'
+                                                }`}
+                                        >
+                                            {pageNumber}
+                                        </button>
+                                    ),
+                                )}
+
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setCurrentPage((prev) => Math.min(totalPages, prev + 1))
+                                    }
+                                    disabled={page === totalPages}
+                                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 transition hover:border-[#172b4d] hover:text-[#172b4d] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:text-slate-600"
+                                >
+                                    Sau
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
 
